@@ -1,0 +1,22 @@
+# Vector config for production: Docker's fluentd log driver sends every container's logs here, and Vector
+# forwards them to the Better Stack source "Fluiar produção". The source token comes from BETTER_STACK_KEY in .env.
+sources:
+  docker:
+    type: fluent
+    address: 0.0.0.0:24224
+transforms:
+  to_message:   # Better Stack shows the `message` field; the fluent driver calls it `log`
+    type: remap
+    inputs: [docker]
+    source: .message = del(.log)
+sinks:
+  better_stack:
+    type: http
+    inputs: [to_message]
+    uri: https://s2858349.us-west-2a.betterstackdata.com/
+    encoding:
+      codec: json
+    compression: gzip
+    auth:
+      strategy: bearer
+      token: ${BETTER_STACK_KEY}

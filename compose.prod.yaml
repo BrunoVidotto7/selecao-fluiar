@@ -1,0 +1,77 @@
+# Production on one machine. Only Caddy publishes public ports; Vector listens only on the host's loopback (127.0.0.1:24224) for Docker's log driver.
+# Secrets come from .env next to this file (see .env.example).
+# Docker pushes each container's logs to Vector, which forwards them to Better Stack. Vector needs no access to
+# Docker itself. `docker logs` keeps working from Docker's local cache. async: a container starts even if Vector is down.
+x-logging: &logging
+  driver: fluentd
+  options:
+    fluentd-address: 127.0.0.1:24224
+    fluentd-async: "true"
+    fluentd-sub-second-precision: "true"   # keeps the order of lines logged in the same second
+    tag: "{{.Name}}"
+
+services:
+  db:
+    image: postgres:18-alpine
+    command: ["postgres", "-c", "log_error_verbosity=terse"]   # drops DETAIL lines (e.g. a duplicate e-mail) from logs sent to Better Stack
+    environment:
+      POSTGRES_DB: selecao
+      POSTGRES_USER: selecao
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    volumes: [pgdata:/var/lib/postgresql]
+    restart: unless-stopped
+    logging: *logging
+
+  api:
+    image: fluiar-api   # built on the developer machine by deploy.sh
+    build: ./api
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/selecao
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      FRONTEND_URL: https://app.fluiar.com
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: 587
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_STARTTLS: "true"
+      MAIL_FROM: ${MAIL_FROM:-nao-responda@fluiar.com}
+    depends_on: [db]
+    restart: unless-stopped
+    logging: *logging
+
+  web:
+    image: fluiar-web   # built on the developer machine by deploy.sh
+    build:
+      context: ./ui/nextjs
+      args:
+        NEXT_PUBLIC_API_URL: http://api:8080   # only the Next server calls the API, inside this network
+    environment:
+      TRUSTED_CLIENT_IP_HEADER: x-forwarded-for   # Caddy overwrites it with the browser's IP; the login limiter needs it
+    depends_on: [api]
+    restart: unless-stopped
+    logging: *logging
+
+  caddy:
+    image: caddy:2
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [web]
+    restart: unless-stopped
+    logging: *logging
+
+  # Receives the other containers' logs from Docker and sends them to Better Stack (config in vector.yaml).
+  vector:
+    image: timberio/vector:0.62.0-alpine
+    ports: ["127.0.0.1:24224:24224"]   # loopback only: dockerd connects here, the internet cannot
+    environment:
+      BETTER_STACK_KEY: ${BETTER_STACK_KEY:?set BETTER_STACK_KEY in .env}
+    volumes:
+      - ./vector.yaml:/etc/vector/vector.yaml:ro
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  caddy_data:

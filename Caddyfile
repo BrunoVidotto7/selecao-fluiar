@@ -1,0 +1,3 @@
+app.fluiar.com {
+	reverse_proxy web:3000
+}
