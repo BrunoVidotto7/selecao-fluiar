@@ -27,8 +27,10 @@ class ProductStoreSyncControllerTest extends ApiIntegrationTest {
     private DataSource dataSource;
 
     private void preview() {
-        when(storeCollector.preview(SOURCE,null)).thenReturn(new ProductImportPreview(SOURCE,"moveca","chair",null,
-                List.of(),"Cadeira",new BigDecimal("125.00"),IMAGE,ProductImportPreview.Resolution.RESOLVED));
+        var resolved=new ProductImportPreview(SOURCE,"moveca","chair",null,
+                List.of(),"Cadeira",new BigDecimal("125.00"),IMAGE,ProductImportPreview.Resolution.RESOLVED);
+        when(storeCollector.preview(SOURCE,null)).thenReturn(resolved);
+        when(storeCollector.importPreview(SOURCE,null)).thenReturn(resolved);
         when(storeCollector.downloadImage(IMAGE)).thenReturn(new StoreProductCollector.DownloadedImage(PNG,"image/png"));
     }
     @Test void bindingSavesServerImageAndOmissionPreservesWhileNullDisables() {
@@ -188,6 +190,18 @@ class ProductStoreSyncControllerTest extends ApiIntegrationTest {
         var otherPrice=create(admin,list,body);
         assertThat(otherPrice).hasStatus(HttpStatus.BAD_REQUEST);
         assertThat(readJson(otherPrice,"$.errors.storeSync")).isEqualTo(ErrorMessages.PRODUCT_STORE_SYNC_MISMATCH);
+        verify(storeCollector,never()).downloadImage(anyString());
+        assertThat(jdbc.queryForObject("select count(*) from products",Integer.class)).isZero();
+    }
+    @Test void previewFromAnUnknownStoreCannotBeBound() {
+        when(storeCollector.preview(SOURCE,null)).thenReturn(new ProductImportPreview(SOURCE,null,"chair",null,List.of(),"Cadeira",
+                new BigDecimal("125.00"),IMAGE,ProductImportPreview.Resolution.RESOLVED));
+        var admin=createAdmin("Ana","ana@test.com");
+        var list=createList(admin,createClient(admin,"Cliente"),"Lista");
+        var room=createRoom(admin,list,"Sala");
+        var result=create(admin,list,bindBody(admin,room,Map.of("sourceUrl",SOURCE)));
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(readJson(result,"$.errors.storeSync")).isEqualTo(ErrorMessages.PRODUCT_STORE_SYNC_MISMATCH);
         verify(storeCollector,never()).downloadImage(anyString());
         assertThat(jdbc.queryForObject("select count(*) from products",Integer.class)).isZero();
     }

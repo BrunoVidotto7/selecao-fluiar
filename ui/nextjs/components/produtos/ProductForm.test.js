@@ -545,6 +545,19 @@ test('resolved product preview fills fields and saves an explicit binding withou
   expect(saveProduct.mock.calls[0][2]).toMatchObject({ name: 'Cadeira', unitPrice: 1250, storeSync: { sourceUrl: STORE_PREVIEW.sourceUrl, variantId: 'oak' } });
   expect(uploadProductImageFromUrl).not.toHaveBeenCalled();
 });
+test('a resolved preview from an unknown store saves as a manual product and still uploads the imported image', async () => {
+  previewStoreProduct.mockResolvedValue({ ok: true, data: { ...STORE_PREVIEW, store: null, sourceUrl: 'https://shop.example.com/p/chair', imageUrl: 'https://cdn.example.com/chair.png' } });
+  mount({ defaultRoomId: ROOM.id });
+  fireEvent.change(screen.getByLabelText('Link da página do produto'), { target: { value: 'https://shop.example.com/p/chair' } });
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Buscar produto' })); });
+  expect(screen.getByText(/salvo como produto manual/)).toBeTruthy();
+  expect(screen.queryByText(/atualização automática será ativada/)).toBeNull();
+  fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: CATEGORIES[0].id } });
+  await submit();
+  expect(saveProduct.mock.calls[0][2]).toMatchObject({ name: 'Cadeira', unitPrice: 1250 });
+  expect(saveProduct.mock.calls[0][2]).not.toHaveProperty('storeSync');
+  expect(uploadProductImageFromUrl).toHaveBeenCalledWith(LIST.id, expect.anything(), 'https://cdn.example.com/chair.png');
+});
 test('a resolved product preview fills the purchase link with the found page', async () => {
   previewStoreProduct.mockResolvedValue({ ok: true, data: STORE_PREVIEW });
   mount({ defaultRoomId: ROOM.id });

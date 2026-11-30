@@ -27,7 +27,7 @@ public class StoreBindingService {
     public Confirmation confirm(ProductRequest request) {
         if (!(request.storeSync() instanceof StoreSyncRequest.Bind bind)) return null;
         var preview=collector.preview(bind.sourceUrl(),bind.variantId());
-        if (preview.resolution()!=ProductImportPreview.Resolution.RESOLVED || preview.productId()==null
+        if (preview.resolution()!=ProductImportPreview.Resolution.RESOLVED || preview.store()==null || preview.productId()==null
                 || !Objects.equals(request.name(),preview.name()) || request.unitPrice()==null
                 || preview.unitPrice()==null || request.unitPrice().compareTo(preview.unitPrice())!=0
                 || preview.imageUrl()==null) throw invalid();

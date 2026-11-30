@@ -8,9 +8,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 class SafeStoreHttpClientTest {
-    @Test void rejectsCredentialsPortsPlainHttpAndUnsupportedStores() {
-        for (String url : new String[] {"http://moveca.com.br/a", "https://user:pass@moveca.com.br/a", "https://moveca.com.br:444/a", "https://moveca.com.br.evil.test/a", "https://127.0.0.1/a"}) {
-            assertThatThrownBy(() -> SafeStoreHttpClient.store(url)).as(url).isInstanceOf(IllegalArgumentException.class);
+    @Test void rejectsCredentialsPortsPlainHttpAndInvalidUrls() {
+        for (String url : new String[] {"http://moveca.com.br/a", "https://user:pass@moveca.com.br/a", "https://moveca.com.br:444/a", "https://moveca.com.br/a#fragment", "https://moveca.com.br/a b"}) {
+            assertThatThrownBy(() -> SafeStoreHttpClient.validatedUri(url)).as(url).isInstanceOf(IllegalArgumentException.class);
         }
     }
 
@@ -31,23 +31,23 @@ class SafeStoreHttpClientTest {
             assertThat(address).isEqualTo(publicIp);
             return new SafeStoreHttpClient.Response(302, Map.of("location", "https://cdn.example.com/image.jpg"), new byte[0]);
         });
-        assertThatThrownBy(() -> client.get("https://moveca.com.br/a", false, 1024)).isInstanceOf(java.io.IOException.class);
+        assertThatThrownBy(() -> client.get("https://moveca.com.br/a", 1024)).isInstanceOf(java.io.IOException.class);
         assertThat(calls).hasValue(1);
     }
 
-    @Test void rejectsRedirectOutsidePageAllowlistAndBoundsRedirectsAndBytes() throws Exception {
+    @Test void rejectsRedirectToNonPublicDestinationAndBoundsRedirectsAndBytes() throws Exception {
         var ip = InetAddress.getByName("8.8.8.8");
         AtomicInteger calls = new AtomicInteger();
         SafeStoreHttpClient client = new SafeStoreHttpClient(host -> new InetAddress[] {ip}, (uri, address, maxBytes, deadline) -> {
             calls.incrementAndGet();
             return new SafeStoreHttpClient.Response(302, Map.of("location", "https://moveca.com.br/loop"), new byte[0]);
         });
-        assertThatThrownBy(() -> client.get("https://moveca.com.br/a", true, 10)).isInstanceOf(java.io.IOException.class);
+        assertThatThrownBy(() -> client.get("https://moveca.com.br/a", 10)).isInstanceOf(java.io.IOException.class);
         assertThat(calls.get()).isLessThanOrEqualTo(4);
         SafeStoreHttpClient oversized = new SafeStoreHttpClient(host -> new InetAddress[] {ip}, (uri, address, maxBytes, deadline) -> new SafeStoreHttpClient.Response(200, Map.of(), new byte[11]));
-        assertThatThrownBy(() -> oversized.get("https://moveca.com.br/a", true, 10)).isInstanceOf(java.io.IOException.class);
-        SafeStoreHttpClient outside = new SafeStoreHttpClient(host -> new InetAddress[] {ip}, (uri, address, maxBytes, deadline) -> new SafeStoreHttpClient.Response(302, Map.of("location", "https://evil.example/a"), new byte[0]));
-        assertThatThrownBy(() -> outside.get("https://moveca.com.br/a", true, 10)).isInstanceOf(java.io.IOException.class);
+        assertThatThrownBy(() -> oversized.get("https://moveca.com.br/a", 10)).isInstanceOf(java.io.IOException.class);
+        SafeStoreHttpClient outside = new SafeStoreHttpClient(host -> new InetAddress[] {host.equals("evil.example") ? InetAddress.getLoopbackAddress() : ip}, (uri, address, maxBytes, deadline) -> new SafeStoreHttpClient.Response(302, Map.of("location", "https://evil.example/a"), new byte[0]));
+        assertThatThrownBy(() -> outside.get("https://moveca.com.br/a", 10)).isInstanceOf(java.io.IOException.class).hasMessage("Non-public destination");
     }
     @Test void enforcesLimitsDuringChunkedFixedAndConnectionClosedReads() throws Exception {
         for (String raw : new String[] {
@@ -73,7 +73,7 @@ class SafeStoreHttpClientTest {
             calls.incrementAndGet();
             return new SafeStoreHttpClient.Response(200, Map.of(), new byte[0]);
         });
-        assertThatThrownBy(() -> client.get("https://moveca.com.br/a", true, 10)).isInstanceOf(java.io.IOException.class);
+        assertThatThrownBy(() -> client.get("https://moveca.com.br/a", 10)).isInstanceOf(java.io.IOException.class);
         assertThat(calls).hasValue(0);
     }
 

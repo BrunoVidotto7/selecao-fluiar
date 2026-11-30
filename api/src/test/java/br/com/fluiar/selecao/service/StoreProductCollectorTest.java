@@ -2,7 +2,6 @@ package br.com.fluiar.selecao.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -19,13 +18,13 @@ class StoreProductCollectorTest {
         var collector = new StoreProductCollector(http, new StoreProductExtractor());
         var output = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "png", output);
-        when(http.get(anyString(), anyBoolean(), anyInt())).thenReturn(new SafeStoreHttpClient.Response(200, Map.of("content-type", "text/plain"), output.toByteArray()));
+        when(http.get(anyString(), anyInt())).thenReturn(new SafeStoreHttpClient.Response(200, Map.of("content-type", "text/plain"), output.toByteArray()));
         var image = collector.downloadImage("https://cdn.example.com/photo.png");
         assertThat(image).isNotNull();
         assertThat(image.contentType()).isEqualTo("image/png");
         assertThat(image.data()).containsExactly(output.toByteArray());
         for (byte[] data : new byte[][] {new byte[] {(byte) 0xff, (byte) 0xd8, (byte) 0xff}, new byte[5 * 1024 * 1024 + 1], "<html>bad</html>".getBytes()}) {
-            when(http.get(anyString(), anyBoolean(), anyInt())).thenReturn(new SafeStoreHttpClient.Response(200, Map.of(), data));
+            when(http.get(anyString(), anyInt())).thenReturn(new SafeStoreHttpClient.Response(200, Map.of(), data));
             assertThatThrownBy(() -> collector.downloadImage("https://cdn.example.com/photo.jpg")).isInstanceOf(br.com.fluiar.selecao.exception.ApiException.class);
         }
     }
@@ -35,7 +34,7 @@ class StoreProductCollectorTest {
         var collector = new StoreProductCollector(http, new StoreProductExtractor());
         var output = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(5000, 5000, BufferedImage.TYPE_BYTE_GRAY), "png", output);
-        when(http.get(anyString(), anyBoolean(), anyInt())).thenReturn(new SafeStoreHttpClient.Response(200, Map.of(), output.toByteArray()));
+        when(http.get(anyString(), anyInt())).thenReturn(new SafeStoreHttpClient.Response(200, Map.of(), output.toByteArray()));
         assertThatThrownBy(() -> collector.downloadImage("https://cdn.example.com/big.png")).isInstanceOf(br.com.fluiar.selecao.exception.ApiException.class);
     }
 
@@ -45,7 +44,7 @@ class StoreProductCollectorTest {
         var output = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(50, 50, BufferedImage.TYPE_INT_RGB), "png", output);
         byte[] truncated = java.util.Arrays.copyOf(output.toByteArray(), output.size() - 30);
-        when(http.get(anyString(), anyBoolean(), anyInt())).thenReturn(new SafeStoreHttpClient.Response(200, Map.of(), truncated));
+        when(http.get(anyString(), anyInt())).thenReturn(new SafeStoreHttpClient.Response(200, Map.of(), truncated));
         assertThat(collector.downloadImage("https://cdn.example.com/photo.png").contentType()).isEqualTo("image/png");
     }
 
@@ -58,10 +57,76 @@ class StoreProductCollectorTest {
                 .hasRootCauseMessage("Store unavailable status=503");
     }
 
-    @Test void previewRejectsUnsupportedStoreBeforeNetwork() {
-        var collector = new StoreProductCollector(mock(SafeStoreHttpClient.class), new StoreProductExtractor());
-        assertThatThrownBy(() -> collector.preview("https://evil.example/a", null)).isInstanceOf(br.com.fluiar.selecao.exception.ApiException.class);
+    private static final String UNKNOWN_PAGE = "https://shop.example.com/p/chair";
+    private static final String UNKNOWN_HTML = """
+            <script type="application/ld+json">{"@type":"Product","url":"https://shop.example.com/p/chair","sku":"c1","name":"Chair",
+            "image":"https://cdn.example.com/chair.png","offers":{"@type":"Offer","price":"150.00","priceCurrency":"BRL"}}</script>""";
+
+    private StoreProductCollector collectorServing(int status, String html) throws Exception {
+        var publicIp = java.net.InetAddress.getByName("8.8.8.8");
+        var client = new SafeStoreHttpClient(host -> new java.net.InetAddress[] {publicIp},
+                (uri, address, limit, deadline) -> new SafeStoreHttpClient.Response(status, Map.of(), html.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        return new StoreProductCollector(client, new StoreProductExtractor());
     }
+
+    @Test void previewAcceptsAnyPublicHttpsStoreAndLeavesTheStoreEmpty() throws Exception {
+        var preview = collectorServing(200, UNKNOWN_HTML).preview(UNKNOWN_PAGE, null);
+        assertThat(preview.store()).isNull();
+        assertThat(preview.name()).isEqualTo("Chair");
+        assertThat(preview.unitPrice()).isEqualByComparingTo("150.00");
+        assertThat(preview.imageUrl()).isEqualTo("https://cdn.example.com/chair.png");
+        assertThat(preview.resolution()).isEqualTo(br.com.fluiar.selecao.dto.ProductImportPreview.Resolution.RESOLVED);
+    }
+
+    @Test void previewOfAnUnknownStoreStillFailsWithTheSameMessageWhenThePageFails() throws Exception {
+        assertThatThrownBy(() -> collectorServing(403, "").preview(UNKNOWN_PAGE, null))
+                .isInstanceOf(br.com.fluiar.selecao.exception.ApiException.class)
+                .hasRootCauseMessage("Store unavailable status=403");
+    }
+
+    @Test void previewRejectsNonHttpsAndOtherPortsBeforeConnecting() throws Exception {
+        var publicIp = java.net.InetAddress.getByName("8.8.8.8");
+        var client = new SafeStoreHttpClient(host -> new java.net.InetAddress[] {publicIp}, (uri, address, limit, deadline) -> { throw new AssertionError("must not connect"); });
+        var collector = new StoreProductCollector(client, new StoreProductExtractor());
+        for (String url : new String[] {"http://shop.example.com/a", "https://shop.example.com:8443/a"}) {
+            assertThatThrownBy(() -> collector.preview(url, null)).as(url).isInstanceOf(br.com.fluiar.selecao.exception.ApiException.class).hasRootCauseMessage("Invalid destination");
+        }
+    }
+
+    @Test void previewRejectsNonPublicDestinationsBeforeConnecting() {
+        var client = new SafeStoreHttpClient(host -> new java.net.InetAddress[] {java.net.InetAddress.getLoopbackAddress()}, (uri, address, limit, deadline) -> { throw new AssertionError("must not connect"); });
+        assertThatThrownBy(() -> new StoreProductCollector(client, new StoreProductExtractor()).preview("https://shop.example.com/a", null))
+                .isInstanceOf(br.com.fluiar.selecao.exception.ApiException.class).hasRootCauseMessage("Non-public destination");
+    }
+
+    @Test @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+    void importPreviewLogsEachAttemptWithTheHostOnly(org.springframework.boot.test.system.CapturedOutput output) throws Exception {
+        collectorServing(200, UNKNOWN_HTML).importPreview(UNKNOWN_PAGE + "?utm=secret", null);
+        assertThat(output.getOut()).contains("product.import result=ok host=shop.example.com store=unknown resolution=resolved").doesNotContain("secret");
+        assertThatThrownBy(() -> collectorServing(403, "").importPreview(UNKNOWN_PAGE + "?utm=secret", null));
+        assertThatThrownBy(() -> collectorServing(200, "").importPreview("not a url", null));
+        assertThat(output.getOut()).contains("product.import result=failed host=shop.example.com reason=Store unavailable status=403")
+                .contains("product.import result=failed host=invalid reason=Invalid destination").doesNotContain("secret");
+    }
+
+    @Test @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+    void importPreviewLogsUnresolvedPagesAndRejectedImages(org.springframework.boot.test.system.CapturedOutput output) throws Exception {
+        collectorServing(200, "<html>no product data</html>").importPreview(UNKNOWN_PAGE, null);
+        assertThat(output.getOut()).contains("product.import result=unresolved host=shop.example.com store=unknown");
+        var publicIp = java.net.InetAddress.getByName("8.8.8.8");
+        var client = new SafeStoreHttpClient(host -> new java.net.InetAddress[] {host.equals("cdn.example.com") ? java.net.InetAddress.getLoopbackAddress() : publicIp},
+                (uri, address, limit, deadline) -> new SafeStoreHttpClient.Response(200, Map.of(), UNKNOWN_HTML.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        var preview = new StoreProductCollector(client, new StoreProductExtractor()).importPreview(UNKNOWN_PAGE, null);
+        assertThat(preview.resolution()).isEqualTo(br.com.fluiar.selecao.dto.ProductImportPreview.Resolution.UNRESOLVED);
+        assertThat(output.getOut()).contains("product.import result=unresolved host=shop.example.com store=unknown reason=image Non-public destination");
+    }
+
+    @Test @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+    void previewDoesNotLogImportLinesBecauseSyncAndBindingShareIt(org.springframework.boot.test.system.CapturedOutput output) throws Exception {
+        collectorServing(200, UNKNOWN_HTML).preview(UNKNOWN_PAGE, null);
+        assertThat(output.getOut()).doesNotContain("product.import");
+    }
+
     @Test void canonicalRedirectRetainsChosenVariantAndUsesFinalPageForRelativeImages() throws Exception {
         var publicIp = java.net.InetAddress.getByName("8.8.8.8");
         String original = "https://moveca.com.br/old?variant=blue";

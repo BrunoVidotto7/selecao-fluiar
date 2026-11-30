@@ -52,8 +52,12 @@ export function productFieldMap(values) {
   return fields;
 }
 
+export function isSyncablePreview(preview) {
+  return preview?.resolution === 'resolved' && preview.store != null;
+}
+
 export function storeSyncChange(request, product, preview, { file, removeImage, importedImage }) {
-  const resolved = preview?.resolution === 'resolved';
+  const resolved = isSyncablePreview(preview);
   const origin = resolved ? preview : product?.storeSync?.enabled ? product : null;
   if (!origin) return undefined;
 

@@ -13,7 +13,7 @@ import { UNIT_OPTIONS, parseQuantity, quantityRule } from '@/lib/quantity';
 import { saveProduct, deleteProduct, uploadProductImage, deleteProductImage, findProductImages, uploadProductImageFromUrl, previewStoreProduct, deleteProductClientNote } from './actions';
 import ProfileNotes from '../lista/ProfileNotes';
 import StoreSyncStatus from './StoreSyncStatus';
-import { toProductRequest, validateProductLinks, productFieldMap, storeSyncChange } from './product-values';
+import { toProductRequest, validateProductLinks, productFieldMap, storeSyncChange, isSyncablePreview } from './product-values';
 
 const MIN_QUANTITY = 1;
 const MAX_QUANTITY = 999;
@@ -50,6 +50,7 @@ export default function ProductForm({ listId, product, rooms, categories, defaul
   const [importedImage, setImportedImage] = useState(null);
   const [imageLink, setImageLink] = useState(product?.storeSync?.sourceUrl || '');
   const [storePreview, setStorePreview] = useState(null);
+  const syncablePreview = isSyncablePreview(storePreview);
   const [variantId, setVariantId] = useState('');
   const [searchingProduct, setSearchingProduct] = useState(false);
   const searchingProductRef = useRef(false);
@@ -291,8 +292,9 @@ export default function ProductForm({ listId, product, rooms, categories, defaul
         {storePreview?.resolution === 'variant_required' && <Select id="store-variant" label="Versão do produto" placeholder="Selecione"
           value={variantId} disabled={busy} onChange={(event) => setVariantId(event.target.value)}
           options={storePreview.variants.map((variant) => ({ value: variant.id, label: variant.label }))} />}
-        <StoreSyncStatus sync={storePreview?.resolution === 'resolved' ? { ...storePreview, enabled: true, status: 'pending' } : product?.storeSync} />
-        {storePreview?.resolution === 'resolved' && <p role="status">Produto encontrado. Ao salvar sem alterar nome, preço ou foto, a atualização automática será ativada.</p>}
+        <StoreSyncStatus sync={syncablePreview ? { ...storePreview, enabled: true, status: 'pending' } : product?.storeSync} />
+        {syncablePreview && <p role="status">Produto encontrado. Ao salvar sem alterar nome, preço ou foto, a atualização automática será ativada.</p>}
+        {storePreview?.resolution === 'resolved' && !syncablePreview && <p role="status">Produto encontrado. Ele será salvo como produto manual, sem atualização automática.</p>}
         <Button variant="ghost" disabled={busy} onClick={searchImages}>
           {searchingImages ? 'Buscando imagens…' : 'Buscar imagens'}
         </Button>

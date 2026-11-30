@@ -347,6 +347,6 @@ public class StoreProductExtractor {
 
     private static ProductImportPreview result(String url, Store store, String productId, String variantId,
             List<Variant> variants, String name, BigDecimal price, String image, Resolution resolution) {
-        return new ProductImportPreview(url, store.id(), productId, variantId, variants, name, price, image, resolution);
+        return new ProductImportPreview(url, store == null ? null : store.id(), productId, variantId, variants, name, price, image, resolution);
     }
 }

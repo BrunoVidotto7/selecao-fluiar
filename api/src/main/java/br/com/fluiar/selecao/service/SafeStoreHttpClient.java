@@ -64,11 +64,16 @@ public class SafeStoreHttpClient {
         return uri;
     }
 
-    static Store store(String url) {
-        String host = validatedUri(url).getHost().toLowerCase(Locale.ROOT).replaceFirst("^www\\.", "");
-        Store store = Store.ofHost(host);
-        if (store == null) throw new IllegalArgumentException("Unsupported store");
-        return store;
+    /** Lowercase host without "www.", or null when the URL is not a valid destination. */
+    static String normalizedHost(String url) {
+        try { return validatedUri(url).getHost().toLowerCase(Locale.ROOT).replaceFirst("^www\\.", ""); }
+        catch (IllegalArgumentException exception) { return null; }
+    }
+
+    /** The known store for the URL host, or null for any other store or an invalid URL. */
+    static Store storeOf(String url) {
+        String host = normalizedHost(url);
+        return host == null ? null : Store.ofHost(host);
     }
 
     void validateImageDestination(String url) throws IOException {
@@ -76,14 +81,11 @@ public class SafeStoreHttpClient {
         resolvePublic(uri.getHost(), System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(CONNECT_TIMEOUT_MS));
     }
 
-    Response get(String url, boolean page, int maxBytes) throws IOException {
+    Response get(String url, int maxBytes) throws IOException {
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(REQUEST_TIMEOUT_MS);
         URI uri;
         try { uri = validatedUri(url); } catch (IllegalArgumentException exception) { throw new IOException("Invalid destination"); }
         for (int redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
-            if (page) {
-                try { store(uri.toString()); } catch (IllegalArgumentException exception) { throw new IOException("Unsupported store"); }
-            }
             InetAddress address = resolvePublic(uri.getHost(), deadline);
             Response response = exchange.get(uri, address, maxBytes, deadline);
             if (response.body().length > maxBytes || System.nanoTime() >= deadline) throw new IOException("Collection limit exceeded");
