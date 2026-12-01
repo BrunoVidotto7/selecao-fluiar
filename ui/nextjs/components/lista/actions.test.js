@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { redirect } from 'next/navigation';
-import { rotateShareToken } from './actions';
+import { rotateShareToken, sendListByEmail } from './actions';
 import { LIST } from '@/test-support/fixtures';
 
 const { cookieStore, fetchMock, revalidatePath } = vi.hoisted(() => ({
@@ -74,4 +74,25 @@ test('unexpected configuration errors are not converted into API failures', asyn
   await expect(rotateShareToken(LIST.id)).rejects.toThrow('Configure NEXT_PUBLIC_API_URL');
   expect(fetchMock).not.toHaveBeenCalled();
   expect(revalidatePath).not.toHaveBeenCalled();
+});
+
+const CLIENT_IDS = ['33333333-3333-4333-8333-333333333333', '44444444-4444-4444-8444-444444444444'];
+
+test('sending the list by e-mail posts the chosen profiles to the private UUID endpoint', async () => {
+  fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+  expect((await sendListByEmail(LIST.id, CLIENT_IDS)).ok).toBe(true);
+  expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+    `http://localhost:8080/api/lists/${LIST.id}/share-email`,
+    expect.objectContaining({ method: 'POST', body: JSON.stringify({ clientIds: CLIENT_IDS }) }),
+  );
+  expect(revalidatePath).not.toHaveBeenCalled();
+});
+
+test.each([
+  [null, CLIENT_IDS], ['invalid', CLIENT_IDS], [LIST.id, 'nope'], [LIST.id, [CLIENT_IDS[0], 'invalid']],
+])('invalid e-mail input %j %j returns a failure without calling the API', async (listId, clientIds) => {
+  expect(await sendListByEmail(listId, clientIds)).toEqual({
+    ok: false, status: 400, detail: 'Revise os dados enviados.', errors: {},
+  });
+  expect(fetchMock).not.toHaveBeenCalled();
 });

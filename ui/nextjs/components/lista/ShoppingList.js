@@ -116,7 +116,8 @@ function ShoppingListContent({ list, signature }) {
         </section>
       )}
 
-      <ShareControls listId={list.id} shareToken={list.shareToken} />
+      <ShareControls listId={list.id} shareToken={list.shareToken}
+        principal={{ clientId: list.clientId, clientName: list.clientName }} members={list.members} />
 
       <div>
         <div className="listbar">

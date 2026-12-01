@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ShareControls from './ShareControls';
-import { rotateShareToken } from './actions';
+import { rotateShareToken, sendListByEmail } from './actions';
 import { FeedbackProvider } from '../feedback/Feedback';
 import { LIST } from '@/test-support/fixtures';
 
@@ -11,7 +11,7 @@ vi.mock('next/navigation', async (importOriginal) => ({
   unstable_rethrow: (await importOriginal()).unstable_rethrow,
   useRouter: () => ({ refresh }), usePathname: () => '/listas/' + LIST.id,
 }));
-vi.mock('./actions', () => ({ rotateShareToken: vi.fn() }));
+vi.mock('./actions', () => ({ rotateShareToken: vi.fn(), sendListByEmail: vi.fn() }));
 
 function deferred() {
   let resolve;
@@ -19,9 +19,17 @@ function deferred() {
   const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
   return { promise, resolve, reject };
 }
+const HELENA_ID = '33333333-3333-4333-8333-333333333333';
+const PRINCIPAL = { clientId: LIST.clientId, clientName: LIST.clientName };
+const MEMBERS = [{ clientId: HELENA_ID, clientName: 'Helena' }];
 const viewOf = (props = {}) => (
-  <FeedbackProvider><ShareControls listId={LIST.id} shareToken={LIST.shareToken} {...props} /></FeedbackProvider>
+  <FeedbackProvider>
+    <ShareControls listId={LIST.id} shareToken={LIST.shareToken} principal={PRINCIPAL} members={MEMBERS} {...props} />
+  </FeedbackProvider>
 );
+const principalBox = () => screen.getByRole('checkbox', { name: `${LIST.clientName} (perfil principal)` });
+const helenaBox = () => screen.getByRole('checkbox', { name: 'Helena' });
+const sendEmail = () => fireEvent.click(screen.getByRole('button', { name: 'Enviar por e-mail' }));
 const linkField = () => screen.getByRole('textbox', { name: 'Link da lista' });
 const copy = () => fireEvent.click(screen.getByRole('button', { name: 'Copiar link' }));
 const requestRotation = () => fireEvent.click(screen.getByRole('button', { name: 'Gerar novo link' }));
@@ -33,6 +41,7 @@ beforeEach(() => {
   clipboard.writeText.mockReset().mockResolvedValue(undefined);
   vi.stubGlobal('navigator', Object.create(navigator, { clipboard: { value: clipboard, configurable: true } }));
   rotateShareToken.mockReset().mockResolvedValue({ ok: true, data: { shareToken: 'b'.repeat(43) } });
+  sendListByEmail.mockReset().mockResolvedValue({ ok: true });
 });
 afterEach(() => { vi.unstubAllGlobals(); sessionStorage.clear(); });
 
@@ -48,7 +57,9 @@ test('copying an existing share token never rotates it', async () => {
 
 test('the initial render does not need a browser origin', () => {
   vi.stubGlobal('window', undefined);
-  const html = renderToStaticMarkup(<ShareControls listId={LIST.id} shareToken={LIST.shareToken} />);
+  const html = renderToStaticMarkup(
+    <ShareControls listId={LIST.id} shareToken={LIST.shareToken} principal={PRINCIPAL} members={MEMBERS} />,
+  );
   expect(html).toContain('/l/' + LIST.shareToken);
   expect(html).toContain('Copiar link');
 });
@@ -318,4 +329,86 @@ test('a new UUID owner ignores the previous list rotation completion', async () 
   expect(refresh).not.toHaveBeenCalled();
   await act(async () => copy());
   expect(clipboard.writeText).toHaveBeenCalledWith(window.location.origin + '/l/' + 'd'.repeat(43));
+});
+
+test('the principal profile starts selected and members start unselected', () => {
+  render(viewOf());
+  expect(principalBox().checked).toBe(true);
+  expect(helenaBox().checked).toBe(false);
+});
+
+test('sending emails the selected profiles with a subtle loading label', async () => {
+  const write = deferred();
+  sendListByEmail.mockReturnValue(write.promise);
+  render(viewOf());
+  fireEvent.click(helenaBox());
+  sendEmail();
+  expect(sendListByEmail).toHaveBeenCalledExactlyOnceWith(LIST.id, [LIST.clientId, HELENA_ID]);
+  expect(screen.getByRole('button', { name: 'Enviando e-mail…' }).disabled).toBe(true);
+  expect(screen.getByRole('button', { name: 'Copiar link' }).disabled).toBe(true);
+  expect(screen.getByRole('button', { name: 'Gerar novo link' }).disabled).toBe(true);
+  await act(async () => write.resolve({ ok: true }));
+  expect(screen.getByRole('status').textContent).toContain('Lista enviada por e-mail.');
+  expect(screen.getByRole('button', { name: 'Enviar por e-mail' }).disabled).toBe(false);
+});
+
+test('sending is disabled when no profile is selected', () => {
+  render(viewOf());
+  fireEvent.click(principalBox());
+  expect(screen.getByRole('button', { name: 'Enviar por e-mail' }).disabled).toBe(true);
+});
+
+test('a failed send shows the API detail and enables the buttons again', async () => {
+  sendListByEmail.mockResolvedValue({ ok: false, status: 500, detail: 'Não conseguimos enviar o e-mail.', errors: {} });
+  render(viewOf());
+  await act(async () => sendEmail());
+  expect(screen.getByRole('status').textContent).toContain('Não conseguimos enviar o e-mail.');
+  expect(screen.getByRole('button', { name: 'Enviar por e-mail' }).disabled).toBe(false);
+  expect(screen.getByRole('button', { name: 'Copiar link' }).disabled).toBe(false);
+});
+
+test('a second click while sending sends once', async () => {
+  const write = deferred();
+  sendListByEmail.mockReturnValue(write.promise);
+  render(viewOf());
+  sendEmail();
+  fireEvent.click(screen.getByRole('button', { name: 'Enviando e-mail…' }));
+  expect(sendListByEmail).toHaveBeenCalledOnce();
+  await act(async () => write.resolve({ ok: true }));
+});
+
+test('a profile removed by a refresh is not sent', async () => {
+  const view = render(viewOf());
+  fireEvent.click(helenaBox());
+  view.rerender(viewOf({ members: [] }));
+  await act(async () => sendEmail());
+  expect(sendListByEmail).toHaveBeenCalledExactlyOnceWith(LIST.id, [LIST.clientId]);
+});
+
+test('sending is disabled when only a removed profile was selected', () => {
+  const view = render(viewOf());
+  fireEvent.click(helenaBox());
+  fireEvent.click(principalBox());
+  view.rerender(viewOf({ members: [] }));
+  expect(screen.getByRole('button', { name: 'Enviar por e-mail' }).disabled).toBe(true);
+});
+
+test('an unexpected send rejection shows the fallback message and releases the controls', async () => {
+  sendListByEmail.mockRejectedValue(new Error('x'));
+  render(viewOf());
+  await act(async () => sendEmail());
+  expect(screen.getByRole('status').textContent).toContain('Não conseguimos enviar o e-mail. Tente novamente.');
+  expect(screen.getByRole('button', { name: 'Enviar por e-mail' }).disabled).toBe(false);
+  expect(screen.getByRole('button', { name: 'Copiar link' }).disabled).toBe(false);
+  expect(screen.getByRole('button', { name: 'Gerar novo link' }).disabled).toBe(false);
+});
+
+test('unmounting while sending shows no late feedback', async () => {
+  const write = deferred();
+  sendListByEmail.mockReturnValue(write.promise);
+  const view = render(viewOf());
+  sendEmail();
+  view.rerender(<FeedbackProvider><p>Outra tela</p></FeedbackProvider>);
+  await act(async () => write.resolve({ ok: true }));
+  expect(screen.getByRole('status').textContent).toBe('');
 });

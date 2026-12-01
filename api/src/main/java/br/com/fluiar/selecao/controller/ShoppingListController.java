@@ -1,11 +1,13 @@
 package br.com.fluiar.selecao.controller;
 
 import br.com.fluiar.selecao.dto.ListDetailResponse;
+import br.com.fluiar.selecao.dto.ListEmailRequest;
 import br.com.fluiar.selecao.dto.ListSummaryResponse;
 import br.com.fluiar.selecao.dto.ShareTokenResponse;
 import br.com.fluiar.selecao.dto.ShoppingListRequest;
 import br.com.fluiar.selecao.security.CurrentOfficeId;
 import br.com.fluiar.selecao.security.CurrentUserId;
+import br.com.fluiar.selecao.service.ListEmailService;
 import br.com.fluiar.selecao.service.ShoppingListService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -28,10 +30,13 @@ public class ShoppingListController {
 
 
     private final ShoppingListService shoppingListService;
+    private final ListEmailService listEmailService;
 
-    public ShoppingListController(ShoppingListService shoppingListService, br.com.fluiar.selecao.service.ListActivityService activity) {
+    public ShoppingListController(ShoppingListService shoppingListService, br.com.fluiar.selecao.service.ListActivityService activity,
+            ListEmailService listEmailService) {
         this.activity = activity;
         this.shoppingListService = shoppingListService;
+        this.listEmailService = listEmailService;
     }
 
     @GetMapping
@@ -67,6 +72,14 @@ public class ShoppingListController {
     public ShareTokenResponse rotateShareToken(@CurrentOfficeId UUID officeId, @PathVariable UUID id) {
         return shoppingListService.rotateShareToken(officeId, id);
     }
+
+    @PostMapping("/{id}/share-email")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void sendListByEmail(@CurrentOfficeId UUID officeId, @CurrentUserId UUID userId, @PathVariable UUID id,
+            @Valid @RequestBody ListEmailRequest request) {
+        listEmailService.send(userId, officeId, id, request);
+    }
+
     @PostMapping("/{id}/activity")
     @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
     public void recordActivity(@CurrentOfficeId UUID officeId, @PathVariable UUID id) {

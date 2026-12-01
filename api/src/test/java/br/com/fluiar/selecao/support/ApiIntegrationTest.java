@@ -12,6 +12,7 @@ import br.com.fluiar.selecao.security.AttemptLimiter;
 import com.jayway.jsonpath.JsonPath;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -23,6 +24,7 @@ import java.util.concurrent.Future;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -249,8 +251,12 @@ public abstract class ApiIntegrationTest {
     protected List<SimpleMailMessage> emailsTo(String recipient) {
         ArgumentCaptor<SimpleMailMessage> sentEmails = ArgumentCaptor.forClass(SimpleMailMessage.class);
         verify(mailSender, atLeast(0)).send(sentEmails.capture());
+        ArgumentCaptor<SimpleMailMessage[]> sentBatches = ArgumentCaptor.forClass(SimpleMailMessage[].class);
+        verify(mailSender, atLeast(0)).send(sentBatches.capture());
 
-        return sentEmails.getAllValues().stream()
+        return Stream.concat(
+                        sentEmails.getAllValues().stream(),
+                        sentBatches.getAllValues().stream().flatMap(Arrays::stream))
                 .filter(email -> List.of(email.getTo()).contains(recipient))
                 .toList();
     }

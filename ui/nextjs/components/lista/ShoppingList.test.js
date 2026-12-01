@@ -56,6 +56,13 @@ test.each([LIST, { ...LIST, rooms: [], stats: {
   expect(screen.getByRole('textbox', { name: 'Link da lista' }).value).toContain(LIST.shareToken);
 });
 
+test('the e-mail choices list the principal profile and each member', () => {
+  const list = { ...LIST, members: [{ clientId: '33333333-3333-4333-8333-333333333333', clientName: 'Helena', role: 'READER' }] };
+  render(viewOf(list));
+  expect(screen.getByRole('checkbox', { name: `${LIST.clientName} (perfil principal)` })).not.toBeNull();
+  expect(screen.getByRole('checkbox', { name: 'Helena' })).not.toBeNull();
+});
+
 test('the API room products render quantities and the persisted estimated and remaining totals', () => {
   const { container } = renderFull();
   expect(summary(container)).toMatch(/Itens3Comprados1Pendentes2Estimado R\$\s40,00 · faltam R\$\s35,00/);

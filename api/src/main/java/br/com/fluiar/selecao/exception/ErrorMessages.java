@@ -27,6 +27,7 @@ public final class ErrorMessages {
     public static final String INVALID_LINK = "Este link expirou ou já foi usado. Peça um novo.";
     public static final String EMAIL_NOT_SENT =
             "Não conseguimos enviar o e-mail agora. Tente novamente em alguns minutos.";
+    public static final String LIST_EMAIL_RECIPIENTS_REQUIRED = "Escolha pelo menos um perfil.";
     public static final String PHONE_INVALID = "Digite o telefone com DDD, como (31) 99999-9999.";
     public static final String LIST_CLIENT_REQUIRED = "Escolha o perfil principal desta lista.";
     public static final String ZIP_CODE_INVALID = "Digite o CEP com 8 números, como 30140-071.";
