@@ -1,6 +1,7 @@
 package br.com.fluiar.selecao.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doReturn;
 
 import br.com.fluiar.selecao.support.ApiIntegrationTest;
 import java.net.URI;
@@ -18,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -111,6 +113,18 @@ class AuthControllerTest extends ApiIntegrationTest {
         assertThat(regular).hasStatus(HttpStatus.OK);
         assertThat(Instant.parse(readJson(remembered, "$.expiresAt"))).isAfter(now.plus(Duration.ofDays(29)));
         assertThat(Instant.parse(readJson(regular, "$.expiresAt"))).isBefore(now.plus(Duration.ofHours(13)));
+    }
+
+    @Test
+    void tokenExpiresByTheApplicationClock() {
+        var paula = createAdmin(PAULA_NAME, PAULA_EMAIL);
+        assertThat(mvc.get().uri("/api/me").header(HttpHeaders.AUTHORIZATION, bearer(paula)).exchange())
+                .hasStatus(HttpStatus.OK);
+
+        doReturn(Instant.now().plus(Duration.ofHours(12)).plus(Duration.ofMinutes(5))).when(testClock).instant();
+
+        assertThat(mvc.get().uri("/api/me").header(HttpHeaders.AUTHORIZATION, bearer(paula)).exchange())
+                .hasStatus(HttpStatus.UNAUTHORIZED);
     }
 
     @ParameterizedTest

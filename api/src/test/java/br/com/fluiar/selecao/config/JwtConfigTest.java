@@ -5,6 +5,7 @@ import static org.mockito.Mockito.mock;
 
 import br.com.fluiar.selecao.repository.UserRepository;
 import br.com.fluiar.selecao.security.CredentialsVersionValidator;
+import java.time.Clock;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -17,6 +18,7 @@ class JwtConfigTest {
 
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
             .withUserConfiguration(AppPropertiesConfiguration.class, JwtConfig.class)
+            .withBean(Clock.class, Clock::systemUTC)
             .withBean(CredentialsVersionValidator.class,
                     () -> new CredentialsVersionValidator(mock(UserRepository.class)));
 
