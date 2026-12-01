@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Updates production. The images are built here because the VPS network drops large downloads.
-# They are uploaded in 20 MB parts, so a dropped connection only resends the unfinished part.
+# They are uploaded in 5 MB parts, so a dropped connection only resends the unfinished part.
 # Needs Docker running here.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -13,7 +13,7 @@ docker build --platform linux/amd64 -t fluiar-api ./api
 docker build --platform linux/amd64 -t fluiar-web --build-arg NEXT_PUBLIC_API_URL=http://api:8080 ./ui/nextjs
 rm -rf "$PARTS" && mkdir -p "$PARTS"
 docker pull --platform linux/amd64 "$VECTOR_IMAGE"   # the VPS cannot download it, so it ships with our images
-docker save --platform linux/amd64 fluiar-api fluiar-web "$VECTOR_IMAGE" | gzip | split -b 20m - "$PARTS/part-"
+docker save --platform linux/amd64 fluiar-api fluiar-web "$VECTOR_IMAGE" | gzip | split -b 5m - "$PARTS/part-"
 
 # .env is excluded so --delete never removes the server's secrets.
 until rsync -a --delete --timeout=30 \
