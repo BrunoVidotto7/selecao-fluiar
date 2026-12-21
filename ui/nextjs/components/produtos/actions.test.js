@@ -4,7 +4,7 @@ import {
   saveProduct, deleteProductClientNote, patchProduct, deleteProduct, uploadProductImage, deleteProductImage,
   findProductImages, uploadProductImageFromUrl, previewStoreProduct,
 } from './actions';
-import { CLIENT, LIST, ROOM, PRODUCT, ME, SECOND_PRODUCT, SECOND_ROOM } from '@/test-support/fixtures';
+import { CLIENT, LIST, ROOM, PRODUCT, ME, SECOND_PRODUCT, SECOND_ROOM, TAGS } from '@/test-support/fixtures';
 
 const { cookies, fetchMock, redirect, revalidatePath, lookup, requireAdmin } = vi.hoisted(() => ({
   cookies: vi.fn(), fetchMock: vi.fn(), revalidatePath: vi.fn(), lookup: vi.fn(), requireAdmin: vi.fn(),
@@ -21,7 +21,7 @@ const INVALID = { ok: false, status: 400, detail: 'Revise os dados enviados.', e
 const NOT_FOUND = { ok: false, status: 404, detail: 'Não encontramos o que você procurava.', errors: {} };
 const CATEGORY_ID = '44444444-4444-4444-8444-444444444444';
 const BODY = { name: 'Batedeira', roomId: ROOM.id, categoryId: CATEGORY_ID, quantity: 2, unitPrice: 0, notes: null, bought: false,
-  links: [{ url: 'https://loja.com', note: null }] };
+  links: [{ url: 'https://loja.com', note: null }], tagIds: [] };
 const MAX_BYTES = 5 * 1024 * 1024;
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
 const imageData = (file = new File(['png'], 'foto.png', { type: 'image/png' })) => {
@@ -60,13 +60,14 @@ test('create sends only ProductRequest fields and returns the saved API UUID', a
   expect(revalidatePath).toHaveBeenCalledWith('/listas/[id]', 'layout');
 });
 
-test('create and update send categoryId to the API', async () => {
-  await saveProduct(LIST.id, null, BODY);
-  expect(JSON.parse(fetchMock.mock.calls[0][1].body).categoryId).toBe(CATEGORY_ID);
+test('create and update send categoryId and tagIds to the API', async () => {
+  const tagIds = TAGS.map((tag) => tag.id);
+  await saveProduct(LIST.id, null, { ...BODY, tagIds });
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ categoryId: CATEGORY_ID, tagIds });
   fetchMock.mockClear();
-  await saveProduct(LIST.id, PRODUCT.id, BODY);
+  await saveProduct(LIST.id, PRODUCT.id, { ...BODY, tagIds });
   const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT');
-  expect(JSON.parse(put[1].body).categoryId).toBe(CATEGORY_ID);
+  expect(JSON.parse(put[1].body)).toMatchObject({ categoryId: CATEGORY_ID, tagIds });
 });
 
 test.each(commands)('%s checks list membership before the fixed product write', async (_, command, method, path, data) => {
@@ -110,6 +111,8 @@ test.each([
   { ...BODY, unitPrice: '2.50' }, { ...BODY, unitPrice: Infinity }, { ...BODY, notes: [] },
   { ...BODY, bought: 'false' }, { ...BODY, links: {} }, { ...BODY, links: [null] },
   { ...BODY, links: Array(1) }, { ...BODY, links: [{ url: 1 }] }, { ...BODY, links: [{ url: 'https://loja.com', note: [] }] },
+  { ...BODY, tagIds: 'tag' }, { ...BODY, tagIds: {} }, { ...BODY, tagIds: [null] },
+  { ...BODY, tagIds: ['not-uuid'] }, { ...BODY, tagIds: Array(1) },
 ].map((body) => [body]))('malformed ProductRequest %j is rejected without a write', async (body) => {
   expect(await saveProduct(LIST.id, null, body)).toEqual(INVALID);
   expect(await saveProduct(LIST.id, PRODUCT.id, body)).toEqual(INVALID);
@@ -132,7 +135,7 @@ test('decimal quantity and unit are forwarded to create and update; patch carrie
 test('optional DTO fields normalize to the API defaults', async () => {
   expect((await saveProduct(LIST.id, null, { name: 'Item', roomId: ROOM.id, categoryId: CATEGORY_ID, quantity: 1 })).ok).toBe(true);
   expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
-    name: 'Item', roomId: ROOM.id, categoryId: CATEGORY_ID, quantity: 1, unitPrice: null, notes: null, links: [],
+    name: 'Item', roomId: ROOM.id, categoryId: CATEGORY_ID, quantity: 1, unitPrice: null, notes: null, links: [], tagIds: [],
   });
 });
 

@@ -47,7 +47,8 @@ function productBody(input) {
       || (input.bought != null && typeof input.bought !== 'boolean')
       || (input.links != null && (!Array.isArray(input.links) || !Array.from(input.links).every((link) =>
         link && typeof link === 'object' && !Array.isArray(link) && typeof link.url === 'string'
-        && (link.note == null || typeof link.note === 'string'))))) {
+        && (link.note == null || typeof link.note === 'string'))))
+      || (input.tagIds != null && (!Array.isArray(input.tagIds) || !Array.from(input.tagIds).every((id) => isUuid(id))))) {
     throw new ApiError(HTTP_BAD_REQUEST, INVALID_INPUT_DETAIL);
   }
   return {
@@ -57,6 +58,7 @@ function productBody(input) {
     unitPrice: input.unitPrice ?? null, notes: input.notes ?? null,
     ...(input.bought == null ? {} : { bought: input.bought }),
     links: (input.links ?? []).map((link) => ({ url: link.url, note: link.note ?? null })),
+    tagIds: input.tagIds ? [...input.tagIds] : [],
   };
 }
 
@@ -71,7 +73,7 @@ async function requireProductInList(listId, productId) {
 /**
  * @param {string} listId
  * @param {null | string} productId
- * @param {{ roomId: string, categoryId: string, name: string, quantity: number, unitPrice?: number | null, notes?: string | null, bought?: boolean | null, links?: { url: string, note?: string | null }[] | null }} input
+ * @param {{ roomId: string, categoryId: string, tagIds?: string[] | null, name: string, quantity: number, unitPrice?: number | null, notes?: string | null, bought?: boolean | null, links?: { url: string, note?: string | null }[] | null }} input
  * @returns {Promise<import('@/lib/api.server').ActionResult<import('../listas/queries.server').ProductResponse>>}
  */
 export async function saveProduct(listId, productId, input) {

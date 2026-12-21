@@ -8,7 +8,8 @@ import { Field, Segmented, Select, TextInput, Textarea } from '../ui/Fields';
 import { useConfirm, useToast, flash } from '../feedback/Feedback';
 import useApiForm from '../forms/useApiForm';
 import { brl, imageSource, parseBRL } from '@/lib/format';
-import { CATEGORY_REQUIRED, PRODUCT_IMAGE_TYPES, validateField, validateProductImage } from '@/lib/validation';
+import { CATEGORY_GROUPS } from '@/lib/category-groups';
+import { CATEGORY_GROUP_REQUIRED, CATEGORY_REQUIRED, PRODUCT_IMAGE_TYPES, validateField, validateProductImage } from '@/lib/validation';
 import { UNIT_OPTIONS, parseQuantity, quantityRule } from '@/lib/quantity';
 import { saveProduct, deleteProduct, uploadProductImage, deleteProductImage, findProductImages, uploadProductImageFromUrl, previewStoreProduct, deleteProductClientNote } from './actions';
 import ProfileNotes from '../lista/ProfileNotes';
@@ -26,14 +27,15 @@ const LINK_REQUIRED_DETAIL = 'Cole o link da página do produto.';
 const PRODUCT_RULES = {
   nome: { required: true, maxLength: 120 },
   amb: { required: 'Escolha o ambiente do produto.' },
+  categoryGroup: { required: CATEGORY_GROUP_REQUIRED },
   categoryId: { required: CATEGORY_REQUIRED },
   preco: { money: true },
   obs: { maxLength: 1000 },
 };
 const fmtPrice = (n) => (n == null ? '' : n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
-/** @param {{ listId: string, product?: import('../listas/queries.server').ProductResponse, rooms: import('../listas/queries.server').RoomResponse[], categories: { id: string, name: string }[], defaultRoomId?: string }} props */
-export default function ProductForm({ listId, product, rooms, categories, defaultRoomId = '' }) {
+/** @param {{ listId: string, product?: import('../listas/queries.server').ProductResponse, rooms: import('../listas/queries.server').RoomResponse[], categories: { id: string, group: string, name: string }[], tags?: { id: string, name: string }[], defaultRoomId?: string }} props */
+export default function ProductForm({ listId, product, rooms, categories, tags = [], defaultRoomId = '' }) {
   const router = useRouter();
   const confirm = useConfirm();
   const toast = useToast();
@@ -76,7 +78,9 @@ export default function ProductForm({ listId, product, rooms, categories, defaul
 
   const f = useApiForm({
     initial: {
-      nome: product?.name || '', amb: product?.roomId || defaultRoomId, categoryId: product?.category?.id || '',
+      nome: product?.name || '', amb: product?.roomId || defaultRoomId,
+      categoryGroup: product?.category?.group || '', categoryId: product?.category?.id || '',
+      tagIds: (product?.tags ?? []).map((tag) => tag.id),
       qtd: String(product?.quantity ?? MIN_QUANTITY).replace('.', ','), unidade: product?.unit ?? 'UNIT', preco: fmtPrice(product?.unitPrice),
       obs: product?.notes || '', bought: product?.bought ?? false,
       links: product?.links?.length
@@ -261,16 +265,47 @@ export default function ProductForm({ listId, product, rooms, categories, defaul
     };
   };
   const preco = f.field('preco');
-  const categoryOptions = categories.map((category) => ({ value: category.id, label: category.name }));
-  if (product?.category?.deleted) categoryOptions.push({ value: product.category.id, label: `${product.category.name} (removida)` });
+  const categoryOptions = categories
+    .filter((category) => category.group === f.values.categoryGroup)
+    .map((category) => ({ value: category.id, label: category.name }));
+  if (product?.category?.deleted && product.category.group === f.values.categoryGroup) {
+    categoryOptions.push({ value: product.category.id, label: `${product.category.name} (removida)` });
+  }
+  const activeTagIds = new Set(tags.map((tag) => tag.id));
+  const tagOptions = [
+    ...tags.map((tag) => ({ id: tag.id, label: tag.name })),
+    ...(product?.tags ?? []).filter((tag) => tag.deleted && !activeTagIds.has(tag.id))
+      .map((tag) => ({ id: tag.id, label: `${tag.name} (removida)` })),
+  ];
+  const toggleTag = (tagId) => f.setValue('tagIds', f.values.tagIds.includes(tagId)
+    ? f.values.tagIds.filter((id) => id !== tagId)
+    : [...f.values.tagIds, tagId]);
 
   return (
     <form className="card card-pad form" onSubmit={submitProduct} noValidate>
       <div className="row2">
         <TextInput label="Nome do produto" placeholder="Ex.: Batedeira planetária" {...f.field('nome')} />
         <Select label="Ambiente" placeholder="Selecione" options={rooms.map((room) => ({ value: room.id, label: room.name }))} {...f.field('amb')} />
-        <Select label="Categoria" placeholder="Selecione" options={categoryOptions} {...f.field('categoryId')} />
+        <Select label="Grupo" placeholder="Selecione" options={CATEGORY_GROUPS} {...f.field('categoryGroup')}
+          onChange={(event) => f.setValues((current) => ({ ...current, categoryGroup: event.target.value, categoryId: '' }))} />
+        <Select label="Categoria" placeholder={f.values.categoryGroup ? 'Selecione' : 'Escolha um grupo primeiro'}
+          disabled={!f.values.categoryGroup} options={categoryOptions} {...f.field('categoryId')} />
       </div>
+
+      {(tagOptions.length > 0 || f.errors.tagIds) && (
+        <Field id="tagIds" as="span" label="Tags" optional error={f.errors.tagIds}>
+          <div id="tagIds" tabIndex={-1} aria-labelledby="tagIds-l"
+            aria-invalid={f.errors.tagIds ? 'true' : 'false'} aria-describedby={f.errors.tagIds ? 'tagIds-err' : undefined}
+            className="tag-picks">
+            {tagOptions.map((tag) => (
+              <label key={tag.id} className="tag-pick">
+                <input type="checkbox" checked={f.values.tagIds.includes(tag.id)} onChange={() => toggleTag(tag.id)} />
+                <span>{tag.label}</span>
+              </label>
+            ))}
+          </div>
+        </Field>
+      )}
 
       <Field id="img" as="span" label="Imagem do produto" optional>
         <label className={'drop' + (over ? ' over' : '')}

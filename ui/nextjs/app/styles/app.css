@@ -396,3 +396,11 @@ a.stat:hover{border-color:var(--brass);box-shadow:var(--shadow);color:inherit}
 .members-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .members-row > :first-child { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
 .members-row .select { width: auto; }
+
+/* novo: seleção de tags no formulário de produto */
+.tag-picks { display: flex; flex-wrap: wrap; gap: 8px; }
+.tag-pick { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--ink); font-family: var(--display); font-size: 12px; font-weight: 500; cursor: pointer; transition: background .2s, border-color .2s, color .2s; }
+.tag-pick:hover { background: var(--chip); border-color: var(--brass); }
+.tag-pick:has(input:checked) { background: var(--sage); border-color: var(--sage); color: var(--paper); }
+.tag-pick:has(input:focus-visible) { outline: 2px solid var(--brass); outline-offset: 2px; }
+.tag-pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }

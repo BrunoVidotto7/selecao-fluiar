@@ -4,7 +4,7 @@ import ProductForm from './ProductForm';
 import NewProductPage from '@/app/(app)/(admin)/listas/[id]/produtos/novo/page';
 import EditProductPage from '@/app/(app)/(admin)/listas/[id]/produtos/[produtoId]/editar/page';
 import { FeedbackProvider } from '../feedback/Feedback';
-import { LIST, ROOM, PRODUCT, SECOND_ROOM, CATEGORIES } from '@/test-support/fixtures';
+import { LIST, ROOM, PRODUCT, SECOND_ROOM, CATEGORIES, TAGS } from '@/test-support/fixtures';
 import { saveProduct, uploadProductImage, deleteProductImage, deleteProduct, findProductImages, uploadProductImageFromUrl, previewStoreProduct, deleteProductClientNote } from './actions';
 import { getList } from '../listas/queries.server';
 import { readApi } from '@/lib/api.server';
@@ -41,6 +41,7 @@ const deferred = () => {
 const fillNew = () => {
   fireEvent.change(screen.getByLabelText('Nome do produto'), { target: { value: 'Batedeira' } });
   fireEvent.change(screen.getByLabelText('Ambiente'), { target: { value: ROOM.id } });
+  fireEvent.change(screen.getByLabelText('Grupo'), { target: { value: 'AMBIENTACAO' } });
   fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: CATEGORIES[0].id } });
 };
 const submit = async () => {
@@ -54,7 +55,7 @@ const searchImages = async (link = 'https://loja.com/produto') => {
   fireEvent.change(screen.getByLabelText('Link da página do produto'), { target: { value: link } });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Buscar imagens' })); });
 };
-const mount = (props = {}) => render(<FeedbackProvider><ProductForm listId={LIST.id} rooms={[ROOM, SECOND_ROOM]} categories={CATEGORIES} {...props} /></FeedbackProvider>);
+const mount = (props = {}) => render(<FeedbackProvider><ProductForm listId={LIST.id} rooms={[ROOM, SECOND_ROOM]} categories={CATEGORIES} tags={TAGS} {...props} /></FeedbackProvider>);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -67,7 +68,7 @@ beforeEach(() => {
   findProductImages.mockReset().mockResolvedValue({ ok: true, data: { images: [] } });
   uploadProductImageFromUrl.mockReset().mockResolvedValue({ ok: true, data: { imageUrl: IMAGE_URL } });
   getList.mockReset().mockResolvedValue(LIST);
-  readApi.mockReset().mockResolvedValue(CATEGORIES);
+  readApi.mockReset().mockImplementation(async (path) => path === '/api/office/tags' ? TAGS : CATEGORIES);
   createUrl.mockReset().mockReturnValue('blob:preview');
   vi.stubGlobal('URL', class extends URL {
     static createObjectURL = createUrl;
@@ -151,10 +152,11 @@ test('the product form requires a name and persists a valid product back to its 
   expect(screen.getByText('Preencha este campo.')).toBeTruthy();
   expect(saveProduct).not.toHaveBeenCalled();
   fireEvent.change(screen.getByLabelText('Nome do produto'), { target: { value: 'Batedeira' } });
+  fireEvent.change(screen.getByLabelText('Grupo'), { target: { value: 'AMBIENTACAO' } });
   fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: CATEGORIES[0].id } });
   await submit();
   expect(saveProduct).toHaveBeenCalledWith(LIST.id, null, {
-    name: 'Batedeira', roomId: ROOM.id, categoryId: CATEGORIES[0].id, quantity: 1, unit: 'UNIT', unitPrice: null, notes: null, bought: false, links: [],
+    name: 'Batedeira', roomId: ROOM.id, categoryId: CATEGORIES[0].id, quantity: 1, unit: 'UNIT', unitPrice: null, notes: null, bought: false, links: [], tagIds: [],
   });
   expect(push).toHaveBeenCalledWith(`/listas/${LIST.id}`);
   expect(refresh).toHaveBeenCalledOnce();
@@ -279,7 +281,7 @@ test('editing shows API values, object links, image path and bought state withou
   await submit();
   expect(saveProduct.mock.calls[0][1]).toBe(PRODUCT.id);
   expect(saveProduct.mock.calls[0][2]).toEqual({
-    name: PRODUCT.name, roomId: ROOM.id, categoryId: PRODUCT.category.id, quantity: 2, unit: 'UNIT', unitPrice: 12.5, notes: PRODUCT.notes, links: PRODUCT.links,
+    name: PRODUCT.name, roomId: ROOM.id, categoryId: PRODUCT.category.id, quantity: 2, unit: 'UNIT', unitPrice: 12.5, notes: PRODUCT.notes, links: PRODUCT.links, tagIds: [],
   });
   expect(uploadProductImage).not.toHaveBeenCalled();
   expect(deleteProductImage).not.toHaveBeenCalled();
@@ -538,6 +540,7 @@ test('resolved product preview fills fields and saves an explicit binding withou
   previewStoreProduct.mockResolvedValue({ ok: true, data: STORE_PREVIEW });
   mount({ defaultRoomId: ROOM.id });
   await searchProduct();
+  fireEvent.change(screen.getByLabelText('Grupo'), { target: { value: 'AMBIENTACAO' } });
   fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: CATEGORIES[0].id } });
   expect(screen.getByLabelText('Nome do produto').value).toBe('Cadeira');
   expect(screen.getByLabelText('Preço unitário').value).toBe('1.250,00');
@@ -552,6 +555,7 @@ test('a resolved preview from an unknown store saves as a manual product and sti
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Buscar produto' })); });
   expect(screen.getByText(/salvo como produto manual/)).toBeTruthy();
   expect(screen.queryByText(/atualização automática será ativada/)).toBeNull();
+  fireEvent.change(screen.getByLabelText('Grupo'), { target: { value: 'AMBIENTACAO' } });
   fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: CATEGORIES[0].id } });
   await submit();
   expect(saveProduct.mock.calls[0][2]).toMatchObject({ name: 'Cadeira', unitPrice: 1250 });
@@ -601,6 +605,7 @@ test('variant preview requires an explicit choice before binding', async () => {
   fireEvent.change(screen.getByLabelText('Versão do produto'), { target: { value: 'oak' } });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Buscar produto' })); });
   expect(previewStoreProduct).toHaveBeenLastCalledWith(STORE_PREVIEW.sourceUrl, 'oak');
+  fireEvent.change(screen.getByLabelText('Grupo'), { target: { value: 'AMBIENTACAO' } });
   fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: CATEGORIES[0].id } });
   await submit();
   expect(saveProduct.mock.calls[0][2].storeSync.variantId).toBe('oak');
@@ -631,6 +636,7 @@ test('removing the preview photo requires manual-save confirmation', async () =>
   mount({ defaultRoomId: ROOM.id });
   await searchProduct();
   fireEvent.click(screen.getByRole('button', { name: 'Remover imagem' }));
+  fireEvent.change(screen.getByLabelText('Grupo'), { target: { value: 'AMBIENTACAO' } });
   fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: CATEGORIES[0].id } });
   await submit();
   expect(saveProduct).not.toHaveBeenCalled();
@@ -643,6 +649,7 @@ test('editing the source URL invalidates an earlier preview binding', async () =
   mount({ defaultRoomId: ROOM.id });
   await searchProduct();
   fireEvent.change(screen.getByLabelText('Link da página do produto'), { target: { value: 'https://moveca.com.br/products/other' } });
+  fireEvent.change(screen.getByLabelText('Grupo'), { target: { value: 'AMBIENTACAO' } });
   fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: CATEGORIES[0].id } });
   await submit();
   expect(saveProduct.mock.calls[0][2]).not.toHaveProperty('storeSync');
@@ -687,28 +694,60 @@ test('pending preview blocks save and unmount suppresses late results', async ()
   expect(push).not.toHaveBeenCalled();
 });
 
-test('requires a category', async () => {
+test('requires a group before enabling categories', async () => {
+  mount();
+  expect(screen.getByLabelText('Grupo').value).toBe('');
+  const category = screen.getByLabelText('Categoria');
+  expect(category.disabled).toBe(true);
+  expect(category.selectedOptions[0].textContent).toBe('Escolha um grupo primeiro');
+  fireEvent.change(screen.getByLabelText('Nome do produto'), { target: { value: 'Batedeira' } });
+  fireEvent.change(screen.getByLabelText('Ambiente'), { target: { value: ROOM.id } });
+  await submit();
+  expect(screen.getByText('Escolha um grupo.')).toBeTruthy();
+  expect(saveProduct).not.toHaveBeenCalled();
+});
+
+test('requires a category once a group is selected', async () => {
   mount();
   fireEvent.change(screen.getByLabelText('Nome do produto'), { target: { value: 'Batedeira' } });
   fireEvent.change(screen.getByLabelText('Ambiente'), { target: { value: ROOM.id } });
+  fireEvent.change(screen.getByLabelText('Grupo'), { target: { value: 'AMBIENTACAO' } });
   await submit();
   expect(screen.getByText('Escolha uma categoria.')).toBeTruthy();
   expect(saveProduct).not.toHaveBeenCalled();
 });
 
-test('offers active categories in order with no default', () => {
+test('filters categories by the selected group and clears category when switching group', () => {
   mount();
+  const group = screen.getByLabelText('Grupo');
   const select = screen.getByLabelText('Categoria');
+  fireEvent.change(group, { target: { value: 'AMBIENTACAO' } });
+  expect(select.disabled).toBe(false);
+  expect([...select.options].map((option) => option.textContent)).toEqual(['Selecione', 'Eletrodomésticos']);
+  fireEvent.change(select, { target: { value: CATEGORIES[0].id } });
+  expect(select.value).toBe(CATEGORIES[0].id);
+
+  fireEvent.change(group, { target: { value: 'CIVIL' } });
   expect(select.value).toBe('');
-  expect([...select.options].map((option) => option.textContent)).toEqual(['Selecione', 'Eletrodomésticos', 'Luminotécnica']);
+  expect([...select.options].map((option) => option.textContent)).toEqual(['Selecione', 'Luminotécnica']);
 });
 
-test('keeps a deleted current category', async () => {
-  const product = { ...PRODUCT, category: { id: 'x', name: 'Pedras', deleted: true } };
+test('switching group away and back keeps a deleted current category available', async () => {
+  const product = { ...PRODUCT, category: { id: 'x', group: 'CIVIL', name: 'Pedras', deleted: true } };
   mount({ product });
+  const group = screen.getByLabelText('Grupo');
   const select = screen.getByLabelText('Categoria');
+  expect(group.value).toBe('CIVIL');
   expect(select.value).toBe('x');
   expect(select.selectedOptions[0].textContent).toBe('Pedras (removida)');
+
+  fireEvent.change(group, { target: { value: 'AMBIENTACAO' } });
+  expect(select.value).toBe('');
+  expect([...select.options].map((option) => option.textContent)).toEqual(['Selecione', 'Eletrodomésticos']);
+
+  fireEvent.change(group, { target: { value: 'CIVIL' } });
+  expect([...select.options].map((option) => option.textContent)).toEqual(['Selecione', 'Luminotécnica', 'Pedras (removida)']);
+  fireEvent.change(select, { target: { value: 'x' } });
   await submit();
   expect(saveProduct.mock.calls[0][2].categoryId).toBe('x');
 });
@@ -716,31 +755,82 @@ test('keeps a deleted current category', async () => {
 test('sends the chosen category', async () => {
   mount();
   fillNew();
+  fireEvent.change(screen.getByLabelText('Grupo'), { target: { value: 'CIVIL' } });
   fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: CATEGORIES[1].id } });
   await submit();
   expect(saveProduct.mock.calls[0][2].categoryId).toBe(CATEGORIES[1].id);
 });
 
-test('the store preview leaves the category empty and required', async () => {
+test('the store preview leaves the group and category empty and required', async () => {
   previewStoreProduct.mockResolvedValue({ ok: true, data: { resolution: 'resolved', name: 'Importado', unitPrice: 10, imageUrl: null, sourceUrl: 'https://loja.com/p', variantId: null } });
   mount();
   fireEvent.change(screen.getByLabelText('Link da página do produto'), { target: { value: 'https://loja.com/p' } });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Buscar produto' })); });
   expect(screen.getByLabelText('Nome do produto').value).toBe('Importado');
+  expect(screen.getByLabelText('Grupo').value).toBe('');
   expect(screen.getByLabelText('Categoria').value).toBe('');
   fireEvent.change(screen.getByLabelText('Ambiente'), { target: { value: ROOM.id } });
   await submit();
-  expect(screen.getByText('Escolha uma categoria.')).toBeTruthy();
+  expect(screen.getByText('Escolha um grupo.')).toBeTruthy();
   expect(saveProduct).not.toHaveBeenCalled();
 });
 
-test('the product pages load the office categories', async () => {
+test('selects multiple optional tags and submits their ids', async () => {
+  mount();
+  fillNew();
+  fireEvent.click(screen.getByLabelText('Frete'));
+  fireEvent.click(screen.getByLabelText('Material'));
+  await submit();
+  expect(saveProduct.mock.calls[0][2].tagIds).toEqual(TAGS.map((tag) => tag.id));
+});
+
+test('editing pre-checks existing tags including deleted ones and lets the user keep or uncheck them', async () => {
+  const deletedTag = { id: '66666666-6666-4666-8666-666666666699', name: 'Antiga', deleted: true };
+  const product = { ...PRODUCT, tags: [{ id: TAGS[0].id, name: TAGS[0].name, deleted: false }, deletedTag] };
+  mount({ product });
+  expect(screen.getByLabelText('Frete').checked).toBe(true);
+  expect(screen.getByLabelText('Material').checked).toBe(false);
+  expect(screen.getByLabelText('Antiga (removida)').checked).toBe(true);
+  await submit();
+  expect(saveProduct.mock.calls[0][2].tagIds).toEqual([TAGS[0].id, deletedTag.id]);
+
+  fireEvent.click(screen.getByLabelText('Antiga (removida)'));
+  await submit();
+  expect(saveProduct.mock.calls[1][2].tagIds).toEqual([TAGS[0].id]);
+});
+
+test('changing group, category or tags preserves store sync without manual-save confirmation', async () => {
+  mount({ product: { ...PRODUCT, storeSync: { ...STORE_PREVIEW, enabled: true, status: 'ok' } } });
+  fireEvent.change(screen.getByLabelText('Grupo'), { target: { value: 'CIVIL' } });
+  fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: CATEGORIES[1].id } });
+  fireEvent.click(screen.getByLabelText('Frete'));
+  await submit();
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(saveProduct.mock.calls[0][2]).toMatchObject({ categoryId: CATEGORIES[1].id, tagIds: [TAGS[0].id] });
+  expect(saveProduct.mock.calls[0][2]).not.toHaveProperty('storeSync');
+});
+
+test('API tagIds errors attach to the Tags group and focus it', async () => {
+  mount();
+  fillNew();
+  saveProduct.mockResolvedValueOnce({ ok: false, status: 400, detail: 'Revise os campos destacados.', errors: { tagIds: 'Escolha no máximo 20 tags.' } });
+  await submit();
+  expect(screen.getByText('Escolha no máximo 20 tags.')).toBeTruthy();
+  expect(document.activeElement.id).toBe('tagIds');
+});
+
+test('the product pages load the office categories and tags', async () => {
   const view = render(await newProductPage());
   expect(readApi).toHaveBeenCalledWith('/api/office/categories');
+  expect(readApi).toHaveBeenCalledWith('/api/office/tags');
+  fireEvent.change(screen.getByLabelText('Grupo'), { target: { value: 'CIVIL' } });
   expect(screen.getByRole('option', { name: 'Luminotécnica' })).toBeTruthy();
+  expect(screen.getByLabelText('Frete')).toBeTruthy();
   view.unmount();
   render(await editProductPage());
+  expect(screen.getByLabelText('Grupo').value).toBe(PRODUCT.category.group);
   expect(screen.getByLabelText('Categoria').value).toBe(PRODUCT.category.id);
+  expect(screen.getByLabelText('Material')).toBeTruthy();
 });
 
 const QUANTITY_UNIT_INVALID_TEXT = QUANTITY_UNIT_INVALID;
