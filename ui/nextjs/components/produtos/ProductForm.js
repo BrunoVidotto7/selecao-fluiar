@@ -33,6 +33,65 @@ const PRODUCT_RULES = {
   obs: { maxLength: 1000 },
 };
 const fmtPrice = (n) => (n == null ? '' : n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+const productCategoryGroup = (product) => product?.category?.group || '';
+const productTagIds = (product) => (product?.tags ?? []).map((tag) => tag.id);
+
+function categoryOptionsForGroup(categories, productCategory, group) {
+  const options = categories
+    .filter((category) => category.group === group)
+    .map((category) => ({ value: category.id, label: category.name }));
+  if (productCategory?.deleted && productCategory.group === group) {
+    options.push({ value: productCategory.id, label: `${productCategory.name} (removida)` });
+  }
+  return options;
+}
+
+function tagOptionsForProduct(tags, productTags = []) {
+  const activeIds = new Set(tags.map((tag) => tag.id));
+  const deleted = productTags
+    .filter((tag) => tag.deleted && !activeIds.has(tag.id))
+    .map((tag) => ({ id: tag.id, label: `${tag.name} (removida)` }));
+  return [...tags.map((tag) => ({ id: tag.id, label: tag.name })), ...deleted];
+}
+
+function ProductCategoryFields({ form, categories, productCategory }) {
+  const group = form.values.categoryGroup;
+  const options = categoryOptionsForGroup(categories, productCategory, group);
+  return (
+    <>
+      <Select label="Grupo" placeholder="Selecione" options={CATEGORY_GROUPS} {...form.field('categoryGroup')}
+        onChange={(event) => form.setValues((current) => ({ ...current, categoryGroup: event.target.value, categoryId: '' }))} />
+      <Select label="Categoria" placeholder={group ? 'Selecione' : 'Escolha um grupo primeiro'}
+        disabled={!group} options={options} {...form.field('categoryId')} />
+    </>
+  );
+}
+
+function ProductTagPicker({ form, tags, productTags }) {
+  const options = tagOptionsForProduct(tags, productTags);
+  const error = form.errors.tagIds;
+  if (!options.length && !error) return null;
+
+  const selected = form.values.tagIds;
+  const toggle = (tagId) => form.setValue('tagIds', selected.includes(tagId)
+    ? selected.filter((id) => id !== tagId)
+    : [...selected, tagId]);
+
+  return (
+    <Field id="tagIds" as="span" label="Tags" optional error={error}>
+      <div id="tagIds" tabIndex={-1} aria-labelledby="tagIds-l"
+        aria-invalid={error ? 'true' : 'false'} aria-describedby={error ? 'tagIds-err' : undefined}
+        className="tag-picks">
+        {options.map((tag) => (
+          <label key={tag.id} className="tag-pick">
+            <input type="checkbox" checked={selected.includes(tag.id)} onChange={() => toggle(tag.id)} />
+            <span>{tag.label}</span>
+          </label>
+        ))}
+      </div>
+    </Field>
+  );
+}
 
 /** @param {{ listId: string, product?: import('../listas/queries.server').ProductResponse, rooms: import('../listas/queries.server').RoomResponse[], categories: { id: string, group: string, name: string }[], tags?: { id: string, name: string }[], defaultRoomId?: string }} props */
 export default function ProductForm({ listId, product, rooms, categories, tags = [], defaultRoomId = '' }) {
@@ -79,8 +138,8 @@ export default function ProductForm({ listId, product, rooms, categories, tags =
   const f = useApiForm({
     initial: {
       nome: product?.name || '', amb: product?.roomId || defaultRoomId,
-      categoryGroup: product?.category?.group || '', categoryId: product?.category?.id || '',
-      tagIds: (product?.tags ?? []).map((tag) => tag.id),
+      categoryGroup: productCategoryGroup(product), categoryId: product?.category?.id || '',
+      tagIds: productTagIds(product),
       qtd: String(product?.quantity ?? MIN_QUANTITY).replace('.', ','), unidade: product?.unit ?? 'UNIT', preco: fmtPrice(product?.unitPrice),
       obs: product?.notes || '', bought: product?.bought ?? false,
       links: product?.links?.length
@@ -265,47 +324,16 @@ export default function ProductForm({ listId, product, rooms, categories, tags =
     };
   };
   const preco = f.field('preco');
-  const categoryOptions = categories
-    .filter((category) => category.group === f.values.categoryGroup)
-    .map((category) => ({ value: category.id, label: category.name }));
-  if (product?.category?.deleted && product.category.group === f.values.categoryGroup) {
-    categoryOptions.push({ value: product.category.id, label: `${product.category.name} (removida)` });
-  }
-  const activeTagIds = new Set(tags.map((tag) => tag.id));
-  const tagOptions = [
-    ...tags.map((tag) => ({ id: tag.id, label: tag.name })),
-    ...(product?.tags ?? []).filter((tag) => tag.deleted && !activeTagIds.has(tag.id))
-      .map((tag) => ({ id: tag.id, label: `${tag.name} (removida)` })),
-  ];
-  const toggleTag = (tagId) => f.setValue('tagIds', f.values.tagIds.includes(tagId)
-    ? f.values.tagIds.filter((id) => id !== tagId)
-    : [...f.values.tagIds, tagId]);
 
   return (
     <form className="card card-pad form" onSubmit={submitProduct} noValidate>
       <div className="row2">
         <TextInput label="Nome do produto" placeholder="Ex.: Batedeira planetária" {...f.field('nome')} />
         <Select label="Ambiente" placeholder="Selecione" options={rooms.map((room) => ({ value: room.id, label: room.name }))} {...f.field('amb')} />
-        <Select label="Grupo" placeholder="Selecione" options={CATEGORY_GROUPS} {...f.field('categoryGroup')}
-          onChange={(event) => f.setValues((current) => ({ ...current, categoryGroup: event.target.value, categoryId: '' }))} />
-        <Select label="Categoria" placeholder={f.values.categoryGroup ? 'Selecione' : 'Escolha um grupo primeiro'}
-          disabled={!f.values.categoryGroup} options={categoryOptions} {...f.field('categoryId')} />
+        <ProductCategoryFields form={f} categories={categories} productCategory={product?.category} />
       </div>
 
-      {(tagOptions.length > 0 || f.errors.tagIds) && (
-        <Field id="tagIds" as="span" label="Tags" optional error={f.errors.tagIds}>
-          <div id="tagIds" tabIndex={-1} aria-labelledby="tagIds-l"
-            aria-invalid={f.errors.tagIds ? 'true' : 'false'} aria-describedby={f.errors.tagIds ? 'tagIds-err' : undefined}
-            className="tag-picks">
-            {tagOptions.map((tag) => (
-              <label key={tag.id} className="tag-pick">
-                <input type="checkbox" checked={f.values.tagIds.includes(tag.id)} onChange={() => toggleTag(tag.id)} />
-                <span>{tag.label}</span>
-              </label>
-            ))}
-          </div>
-        </Field>
-      )}
+      <ProductTagPicker form={f} tags={tags} productTags={product?.tags} />
 
       <Field id="img" as="span" label="Imagem do produto" optional>
         <label className={'drop' + (over ? ' over' : '')}

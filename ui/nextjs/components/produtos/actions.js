@@ -37,6 +37,14 @@ function storeSyncBody(value) {
   return { sourceUrl: value.sourceUrl.trim(), ...(value.variantId == null ? {} : { variantId: value.variantId }) };
 }
 
+function tagIdsBody(value) {
+  if (value == null) return [];
+  if (!Array.isArray(value) || !Array.from(value).every((id) => isUuid(id))) {
+    throw new ApiError(HTTP_BAD_REQUEST, INVALID_INPUT_DETAIL);
+  }
+  return [...value];
+}
+
 function productBody(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)
       || typeof input.name !== 'string' || !isUuid(input.roomId) || !isUuid(input.categoryId)
@@ -47,8 +55,7 @@ function productBody(input) {
       || (input.bought != null && typeof input.bought !== 'boolean')
       || (input.links != null && (!Array.isArray(input.links) || !Array.from(input.links).every((link) =>
         link && typeof link === 'object' && !Array.isArray(link) && typeof link.url === 'string'
-        && (link.note == null || typeof link.note === 'string'))))
-      || (input.tagIds != null && (!Array.isArray(input.tagIds) || !Array.from(input.tagIds).every((id) => isUuid(id))))) {
+        && (link.note == null || typeof link.note === 'string'))))) {
     throw new ApiError(HTTP_BAD_REQUEST, INVALID_INPUT_DETAIL);
   }
   return {
@@ -58,7 +65,7 @@ function productBody(input) {
     unitPrice: input.unitPrice ?? null, notes: input.notes ?? null,
     ...(input.bought == null ? {} : { bought: input.bought }),
     links: (input.links ?? []).map((link) => ({ url: link.url, note: link.note ?? null })),
-    tagIds: input.tagIds ? [...input.tagIds] : [],
+    tagIds: tagIdsBody(input.tagIds),
   };
 }
 
