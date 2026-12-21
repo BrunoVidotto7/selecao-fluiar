@@ -12,15 +12,23 @@ import br.com.fluiar.selecao.exception.ErrorMessages;
 import br.com.fluiar.selecao.model.Product;
 import br.com.fluiar.selecao.model.ProductCategory;
 import br.com.fluiar.selecao.model.ProductLink;
+import br.com.fluiar.selecao.model.ProductTag;
 import br.com.fluiar.selecao.model.Room;
 import br.com.fluiar.selecao.model.ShoppingList;
 import br.com.fluiar.selecao.repository.ProductCategoryRepository;
 import br.com.fluiar.selecao.repository.ProductClientNoteRepository;
 import br.com.fluiar.selecao.repository.ProductRepository;
+import br.com.fluiar.selecao.repository.ProductTagRepository;
 import br.com.fluiar.selecao.repository.RoomRepository;
 import br.com.fluiar.selecao.repository.ShoppingListRepository;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -45,18 +53,21 @@ public class ProductService {
 
     private static final String ROOM_ID_FIELD = "roomId";
     private static final String CATEGORY_ID_FIELD = "categoryId";
+    private static final String TAG_IDS_FIELD = "tagIds";
 
     private final ProductRepository productRepository;
     private final ProductClientNoteRepository noteRepository;
     private final RoomRepository roomRepository;
     private final ProductCategoryRepository categoryRepository;
+    private final ProductTagRepository tagRepository;
     private final ShoppingListRepository listRepository;
 
     public ProductService(
             ProductRepository productRepository, RoomRepository roomRepository, ShoppingListRepository listRepository, ListActivityService activity, StoreBindingService bindings,
-            ProductCategoryRepository categoryRepository, ProductClientNoteRepository noteRepository, TransactionTemplate transactions) {
+            ProductCategoryRepository categoryRepository, ProductTagRepository tagRepository, ProductClientNoteRepository noteRepository, TransactionTemplate transactions) {
         this.noteRepository = noteRepository;
         this.categoryRepository = categoryRepository;
+        this.tagRepository = tagRepository;
         this.transactions = transactions;
         this.bindings = bindings;
         this.activity = activity;
@@ -78,10 +89,16 @@ public class ProductService {
             ShoppingList list = lockList(officeId, listId);
             Room room = roomOfList(request.roomId(), list);
 
-            Product product = productRepository.save(new Product(room, categoryFor(officeId, request.categoryId(), null), request.name(), request.quantity(), request.unit(),
-                    request.unitPrice(), request.notes(), Boolean.TRUE.equals(request.bought()), linksOf(request)));
+            Product product = new Product(room, categoryFor(officeId, request.categoryId(), null), request.name(), request.quantity(), request.unit(),
+                    request.unitPrice(), request.notes(), Boolean.TRUE.equals(request.bought()), linksOf(request));
+            List<ProductTag> tags = tagsFor(officeId, request.tagIds(), null);
+            product.replaceTags(tags);
+            product = productRepository.save(product);
             bindings.apply(product, request, confirmation);
             activity.recordHumanChange(list);
+            if (!tags.isEmpty()) {
+                log.info("product.tags result=updated officeId={} productId={} tagCount={}", officeId, product.getId(), tags.size());
+            }
 
             return ProductResponse.of(product);
         });
@@ -108,9 +125,15 @@ public class ProductService {
             String name = storeOwnsValues ? product.getName() : request.name();
             BigDecimal unitPrice = storeOwnsValues ? product.getUnitPrice() : request.unitPrice();
 
+            List<ProductTag> tags = tagsFor(officeId, request.tagIds(), product);
+            Set<UUID> previousTagIds = product.getTags().stream().map(ProductTag::getId).collect(Collectors.toSet());
             product.update(room, categoryFor(officeId, request.categoryId(), product), name, request.quantity(), request.unit(), unitPrice, request.notes(),
                     bought, linksOf(request));
+            product.replaceTags(tags);
             activity.recordHumanChange(list);
+            if (!previousTagIds.equals(new HashSet<>(request.tagIds()))) {
+                log.info("product.tags result=updated officeId={} productId={} tagCount={}", officeId, product.getId(), tags.size());
+            }
 
             return ProductResponse.of(product);
         });
@@ -198,6 +221,34 @@ public class ProductService {
         }
         return categoryRepository.findByIdAndOfficeIdAndDeletedAtIsNull(categoryId, officeId)
                 .orElseThrow(() -> ApiException.invalidField(CATEGORY_ID_FIELD, ErrorMessages.CATEGORY_NOT_IN_OFFICE));
+    }
+
+    /** Keeping an already attached tag is always allowed, even deleted; adding another needs an active one of the office. */
+    private List<ProductTag> tagsFor(UUID officeId, List<UUID> tagIds, Product current) {
+        if (tagIds.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, ProductTag> existing = current == null
+                ? Map.of()
+                : current.getTags().stream().collect(Collectors.toMap(ProductTag::getId, Function.identity()));
+        List<ProductTag> resolved = new ArrayList<>(tagIds.size());
+        List<UUID> newIds = new ArrayList<>();
+        for (UUID id : tagIds) {
+            ProductTag kept = existing.get(id);
+            if (kept != null) {
+                resolved.add(kept);
+            } else {
+                newIds.add(id);
+            }
+        }
+        if (!newIds.isEmpty()) {
+            List<ProductTag> found = tagRepository.findByIdInAndOfficeIdAndDeletedAtIsNull(newIds, officeId);
+            if (found.size() != newIds.size()) {
+                throw ApiException.invalidField(TAG_IDS_FIELD, ErrorMessages.TAG_NOT_IN_OFFICE);
+            }
+            resolved.addAll(found);
+        }
+        return resolved;
     }
 
     private static List<ProductLink> linksOf(ProductRequest request) {

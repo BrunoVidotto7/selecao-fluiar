@@ -166,6 +166,40 @@ class ProductTagControllerTest extends ApiIntegrationTest {
         assertThat(requestList(client)).hasStatus(HttpStatus.FORBIDDEN);
     }
 
+    @Test
+    void productCountCountsProductsAndSurvivesDeleteAndRestore() {
+        var paula = createAdmin(PAULA_NAME, PAULA_EMAIL);
+        UUID listId = createList(paula, createClient(paula, SERGIO_NAME), "Lista");
+        UUID roomId = createRoom(paula, listId, "Cozinha");
+        UUID freteId = tagId(paula, FRETE);
+        UUID categoryId = categoryId(paula, "Outros");
+        for (String name : List.of("Cadeira", "Mesa")) {
+            var created = mvc.post().uri("/api/lists/{listId}/products", listId)
+                    .header(HttpHeaders.AUTHORIZATION, bearer(paula))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(json(Map.of("roomId", roomId, "categoryId", categoryId, "name", name,
+                            "quantity", 1, "tagIds", List.of(freteId))))
+                    .exchange();
+            assertThat(created).hasStatus(HttpStatus.CREATED);
+        }
+
+        var before = requestList(paula);
+        assertThat(before).hasStatus(HttpStatus.OK);
+        assertThat(before).bodyJson().extractingPath("$[?(@.name=='Frete')].productCount").asArray()
+                .containsExactly(2);
+
+        assertThat(requestDelete(paula, freteId)).hasStatus(HttpStatus.NO_CONTENT);
+        var restored = requestCreate(paula, "frete");
+
+        assertThat(restored).hasStatus(HttpStatus.CREATED);
+        assertThat(restored).bodyJson().extractingPath("$.id").isEqualTo(freteId.toString());
+        assertThat(restored).bodyJson().extractingPath("$.productCount").isEqualTo(2);
+        var after = requestList(paula);
+        assertThat(after).hasStatus(HttpStatus.OK);
+        assertThat(after).bodyJson().extractingPath("$[?(@.name=='frete')].productCount").asArray()
+                .containsExactly(2);
+    }
+
     private List<String> names(MvcTestResult list) {
         String body = new String(list.getResponse().getContentAsByteArray(), StandardCharsets.UTF_8);
         return JsonPath.read(body, "$[*].name");

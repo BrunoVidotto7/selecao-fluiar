@@ -21,6 +21,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
@@ -37,6 +38,7 @@ public class Product {
     public static final int NAME_MAX_LENGTH = 120;
     public static final int NOTES_MAX_LENGTH = 1000;
     public static final int MAX_LINKS = 10;
+    public static final int MAX_TAGS = 20;
     /** The unit price column is {@code numeric(12, 2)}: 10 digits before the decimal point and 2 after it. */
     public static final int PRICE_INTEGER_DIGITS = 10;
     public static final int PRICE_FRACTION_DIGITS = 2;
@@ -145,6 +147,11 @@ public class Product {
 
     public Set<ProductTag> getTags() {
         return tags;
+    }
+
+    public void replaceTags(Collection<ProductTag> tags) {
+        this.tags.clear();
+        this.tags.addAll(tags);
     }
 
     public String getName() {

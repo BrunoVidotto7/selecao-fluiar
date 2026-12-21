@@ -61,8 +61,35 @@ class ClientShoppingListControllerTest extends ApiIntegrationTest {
         var result = read(owner, listId);
 
         assertThat(result).hasStatus(HttpStatus.OK);
+        assertThat(result).bodyJson().extractingPath("$.rooms[0].products[0].category.group").isEqualTo("AMBIENTACAO");
         assertThat(result).bodyJson().extractingPath("$.rooms[0].products[0].category.name").isEqualTo("Outros");
         assertThat(result).bodyJson().extractingPath("$.rooms[0].products[0].category.deleted").isEqualTo(false);
+        assertThat(result).bodyJson().extractingPath("$.rooms[0].products[0].tags").asArray().isEmpty();
+    }
+
+    @Test
+    void clientListIncludesSortedTagsWithDeletedFlag() {
+        UUID roomId = jdbc.queryForObject("select room_id from products where id = ?", UUID.class, productId);
+        UUID freteId = tagId(admin, "Frete");
+        UUID maoDeObraId = tagId(admin, "Mão de obra");
+        UUID materialId = tagId(admin, "Material");
+        var update = mvc.put().uri("/api/products/{id}", productId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(Map.of("roomId", roomId, "categoryId", categoryId(admin, "Outros"), "name", "Chair",
+                        "quantity", 1, "tagIds", List.of(materialId, freteId, maoDeObraId))))
+                .exchange();
+        assertThat(update).hasStatus(HttpStatus.OK);
+        jdbc.update("update product_tags set deleted_at = now() where id = ?", freteId);
+
+        var result = read(owner, listId);
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        assertThat(result).bodyJson().extractingPath("$.rooms[0].products[0].category.group").isEqualTo("AMBIENTACAO");
+        assertThat(result).bodyJson().extractingPath("$.rooms[0].products[0].tags[*].name").asArray()
+                .containsExactly("Frete", "Mão de obra", "Material");
+        assertThat(result).bodyJson().extractingPath("$.rooms[0].products[0].tags[*].deleted").asArray()
+                .containsExactly(true, false, false);
     }
 
     @Test

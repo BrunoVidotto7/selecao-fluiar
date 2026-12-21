@@ -21,11 +21,14 @@ public record ClientListDetailResponse(UUID id, UUID clientId, boolean canEdit, 
     public record ClientRoom(UUID id, String name, int position, List<ClientProduct> products) { }
     public record ClientProduct(UUID id, String name, ProductCategoryRef category, BigDecimal quantity,
             ProductUnit unit, BigDecimal unitPrice, String notes, boolean bought,
-            String imageUrl, List<ClientNoteResponse> clientNotes, List<ProductLinkDto> links) {
+            String imageUrl, List<ClientNoteResponse> clientNotes, List<ProductLinkDto> links,
+            List<ProductTagRef> tags) {
         public static ClientProduct of(Product product) {
             return new ClientProduct(product.getId(), product.getName(), ProductCategoryRef.of(product.getCategory()),
                     product.getQuantity(), product.getUnit(), product.getUnitPrice(), product.getNotes(), product.isBought(),
-                    ImageUrls.of(product.getImageId()), ClientNoteResponse.of(product), product.getLinks().stream().map(ProductLinkDto::of).toList());
+                    ImageUrls.of(product.getImageId()), ClientNoteResponse.of(product),
+                    product.getLinks().stream().map(ProductLinkDto::of).toList(),
+                    ProductTagRef.sortedOf(product.getTags()));
         }
     }
     public record Signature(String officeName, List<String> architectNames) { }

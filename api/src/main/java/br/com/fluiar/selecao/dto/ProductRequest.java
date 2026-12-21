@@ -33,12 +33,15 @@ public record ProductRequest(
         @Size(max = Product.NOTES_MAX_LENGTH) String notes,
         Boolean bought,
         @Size(max = Product.MAX_LINKS, message = ErrorMessages.LINKS_TOO_MANY)
-        List<@NotNull @Valid ProductLinkDto> links, StoreSyncRequest storeSync) {
+        List<@NotNull @Valid ProductLinkDto> links, StoreSyncRequest storeSync,
+        @Size(max = Product.MAX_TAGS, message = ErrorMessages.TAGS_TOO_MANY) List<@NotNull UUID> tagIds) {
 
     public ProductRequest {
         name = Inputs.text(name);
         notes = Inputs.optionalText(notes);
         unit = unit == null ? ProductUnit.UNIT : unit;
         links = links == null ? List.of() : links;
+        // Stream.distinct().toList() keeps null entries so @NotNull Bean Validation rejects them.
+        tagIds = tagIds == null ? List.of() : tagIds.stream().distinct().toList();
     }
 }
