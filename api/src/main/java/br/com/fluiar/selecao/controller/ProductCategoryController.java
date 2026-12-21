@@ -1,5 +1,6 @@
 package br.com.fluiar.selecao.controller;
 
+import br.com.fluiar.selecao.dto.ProductCategoryRenameRequest;
 import br.com.fluiar.selecao.dto.ProductCategoryRequest;
 import br.com.fluiar.selecao.dto.ProductCategoryResponse;
 import br.com.fluiar.selecao.security.CurrentOfficeId;
@@ -42,7 +43,8 @@ public class ProductCategoryController {
 
     @PutMapping("/{id}")
     public ProductCategoryResponse renameCategory(
-            @CurrentOfficeId UUID officeId, @PathVariable UUID id, @Valid @RequestBody ProductCategoryRequest request) {
+            @CurrentOfficeId UUID officeId, @PathVariable UUID id,
+            @Valid @RequestBody ProductCategoryRenameRequest request) {
         return categoryService.rename(officeId, id, request);
     }
 

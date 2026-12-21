@@ -39,7 +39,8 @@ export const PRODUCT = {
   clientNotes: [],
   bought: false,
   imageUrl: null,
-  category: { id: '55555555-5555-4555-8555-555555555551', name: 'Eletrodomésticos', deleted: false },
+  category: { id: '55555555-5555-4555-8555-555555555551', group: 'AMBIENTACAO', name: 'Eletrodomésticos', deleted: false },
+  tags: [],
   links: [{ url: 'https://example.com/batedeira', note: null }],
 };
 
@@ -51,8 +52,13 @@ export const SECOND_PRODUCT = {
 };
 
 export const CATEGORIES = [
-  { id: PRODUCT.category.id, name: 'Eletrodomésticos', productCount: 1 },
-  { id: '55555555-5555-4555-8555-555555555552', name: 'Luminotécnica', productCount: 0 },
+  { id: PRODUCT.category.id, group: 'AMBIENTACAO', name: 'Eletrodomésticos', productCount: 1 },
+  { id: '55555555-5555-4555-8555-555555555552', group: 'CIVIL', name: 'Luminotécnica', productCount: 0 },
+];
+
+export const TAGS = [
+  { id: '66666666-6666-4666-8666-666666666661', name: 'Frete', productCount: 1 },
+  { id: '66666666-6666-4666-8666-666666666662', name: 'Material', productCount: 0 },
 ];
 
 export const ROOM = { id: ROOM_ID, name: 'Cozinha', position: 0, products: [PRODUCT] };
@@ -139,7 +145,7 @@ export const CLIENT_ME = { ...ME, id: '88888888-8888-4888-8888-888888885555', ro
 export const CLIENT_ACCESS = { status: 'NOT_INVITED', email: CLIENT.email, invitationId: null, expiresAt: null };
 
 export const CLIENT_PRODUCT = {
-  id: PRODUCT.id, name: PRODUCT.name, quantity: PRODUCT.quantity, unit: PRODUCT.unit, bought: false, unitPrice: 1500, notes: null, clientNotes: [], imageUrl: null, category: PRODUCT.category,
+  id: PRODUCT.id, name: PRODUCT.name, quantity: PRODUCT.quantity, unit: PRODUCT.unit, bought: false, unitPrice: 1500, notes: null, clientNotes: [], imageUrl: null, category: PRODUCT.category, tags: [],
   links: [{ url: 'https://example.com/batedeira', note: null }],
 };
 export const CLIENT_LIST = {

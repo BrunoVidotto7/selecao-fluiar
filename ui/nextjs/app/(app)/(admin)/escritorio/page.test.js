@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import Page from './page';
 import OfficeManager from '@/components/escritorio/OfficeManager';
 import CategoryManager from '@/components/escritorio/CategoryManager';
+import TagManager from '@/components/escritorio/TagManager';
 import { INVITATION, OFFICE } from '@/test-support/fixtures';
 
 const { cookies, fetchMock, redirect, notFound } = vi.hoisted(() => ({
@@ -15,7 +16,8 @@ vi.mock('next/headers', () => ({ cookies }));
 vi.mock('next/navigation', () => ({ redirect, notFound }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
-const CATEGORIES = [{ id: '11111111-1111-4111-8111-111111111111', name: 'Pedras', productCount: 2 }];
+const CATEGORIES = [{ id: '11111111-1111-4111-8111-111111111111', group: 'CIVIL', name: 'Pedras', productCount: 2 }];
+const TAGS = [{ id: '22222222-2222-4222-8222-222222222222', name: 'Frete', productCount: 1 }];
 const API_ORIGIN = 'http://localhost:8080';
 const NOW = '2026-11-01T12:00:00.000Z';
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
@@ -45,6 +47,7 @@ test('the page waits for its protected office read and passes the persisted offi
   expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
     API_ORIGIN + '/api/office',
     API_ORIGIN + '/api/office/categories',
+    API_ORIGIN + '/api/office/tags',
   ]);
   expect(settled).toBe(false);
   for (const [, request] of fetchMock.mock.calls) {
@@ -54,12 +57,15 @@ test('the page waits for its protected office read and passes the persisted offi
   }
   releases[API_ORIGIN + '/api/office'](json(OFFICE));
   releases[API_ORIGIN + '/api/office/categories'](json(CATEGORIES));
+  releases[API_ORIGIN + '/api/office/tags'](json(TAGS));
   await new Promise(setImmediate);
   const page = await pending;
   const manager = page.props.children.find((child) => child.type === OfficeManager);
   expect(manager?.props).toEqual({ office: OFFICE });
   const categories = page.props.children.find((child) => child.type === CategoryManager);
   expect(categories?.props).toEqual({ categories: CATEGORIES });
+  const tags = page.props.children.find((child) => child.type === TagManager);
+  expect(tags?.props).toEqual({ tags: TAGS });
 });
 
 test('a page read without a session redirects rather than rendering empty office data', async () => {

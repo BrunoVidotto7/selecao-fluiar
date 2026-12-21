@@ -49,8 +49,14 @@ class ProductControllerTest extends ApiIntegrationTest {
     private static final int LINK_COUNT_OVER_LIMIT = 11;
     private static final String UNSAFE_LINK = "javascript:alert(1)";
     private static final String STONES = "Pedras";
+    private static final String FRETE = "Frete";
+    private static final String INSUMO = "Insumo";
+    private static final String MAO_DE_OBRA = "Mão de obra";
+    private static final String MATERIAL = "Material";
     private static final String CATEGORY_REQUIRED = "Escolha uma categoria.";
     private static final String CATEGORY_NOT_IN_OFFICE = "Escolha uma categoria do escritório.";
+    private static final String TAG_NOT_IN_OFFICE = "Escolha apenas tags do escritório.";
+    private static final String TAGS_TOO_MANY = "Adicione no máximo 20 tags.";
     private static final String ROOM_REQUIRED = "Escolha o ambiente do produto.";
     private static final String ROOM_NOT_IN_LIST = "Escolha um ambiente desta lista.";
     private static final String LINK_URL_INVALID = "Cole o link completo, começando com https://";
@@ -796,8 +802,129 @@ class ProductControllerTest extends ApiIntegrationTest {
         assertThat(list).bodyJson().extractingPath("$.rooms[0].products[0].category.deleted").isEqualTo(false);
     }
 
+    @Test
+    void createsProductWithoutTagsReturningEmptyTagList() {
+        var paula = createAdmin(PAULA_NAME, PAULA_EMAIL);
+        UUID listId = createList(paula, createClient(paula, SERGIO_NAME), LIST_NAME);
+        UUID kitchenId = createRoom(paula, listId, KITCHEN);
+
+        var result = requestCreate(paula, listId, mixer(kitchenId));
+
+        assertThat(result).hasStatus(HttpStatus.CREATED);
+        assertThat(result).bodyJson().extractingPath("$.tags").asArray().isEmpty();
+        assertThat(result).bodyJson().extractingPath("$.category.group").isEqualTo("AMBIENTACAO");
+    }
+
+    @Test
+    void createsProductWithMultipleTagsSortedInPortugueseAndDeduplicated() {
+        var paula = createAdmin(PAULA_NAME, PAULA_EMAIL);
+        UUID listId = createList(paula, createClient(paula, SERGIO_NAME), LIST_NAME);
+        UUID kitchenId = createRoom(paula, listId, KITCHEN);
+        UUID freteId = tagId(paula, FRETE);
+        UUID maoDeObraId = tagId(paula, MAO_DE_OBRA);
+        UUID materialId = tagId(paula, MATERIAL);
+        var body = new java.util.HashMap<>(mixer(kitchenId));
+        body.put("tagIds", List.of(materialId, freteId, maoDeObraId, freteId));
+
+        var result = requestCreate(paula, listId, body);
+
+        assertThat(result).hasStatus(HttpStatus.CREATED);
+        assertThat(result).bodyJson().extractingPath("$.category.group").isEqualTo("AMBIENTACAO");
+        assertThat(result).bodyJson().extractingPath("$.tags[*].name").asArray()
+                .containsExactly(FRETE, MAO_DE_OBRA, MATERIAL);
+        assertThat(result).bodyJson().extractingPath("$.tags[*].deleted").asArray()
+                .containsExactly(false, false, false);
+
+        var stored = requestProduct(paula, UUID.fromString(readJson(result, "$.id")));
+        assertThat(stored).hasStatus(HttpStatus.OK);
+        assertThat(stored).bodyJson().extractingPath("$.tags[*].name").asArray()
+                .containsExactly(FRETE, MAO_DE_OBRA, MATERIAL);
+    }
+
+    @Test
+    void rejectsNullTagElementAndMoreThanTwentyTags() {
+        var paula = createAdmin(PAULA_NAME, PAULA_EMAIL);
+        UUID listId = createList(paula, createClient(paula, SERGIO_NAME), LIST_NAME);
+        UUID kitchenId = createRoom(paula, listId, KITCHEN);
+        var withNull = new java.util.HashMap<>(mixer(kitchenId));
+        withNull.put("tagIds", Collections.singletonList(null));
+        var tooMany = new java.util.HashMap<>(mixer(kitchenId));
+        tooMany.put("tagIds", IntStream.range(0, 21).mapToObj(i -> UUID.randomUUID()).toList());
+
+        var nullResult = requestCreate(paula, listId, withNull);
+        var tooManyResult = requestCreate(paula, listId, tooMany);
+
+        assertThat(nullResult).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(nullResult).bodyJson().extractingPath("$.errors['tagIds[0]']").isEqualTo(REQUIRED);
+        assertThat(tooManyResult).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(tooManyResult).bodyJson().extractingPath("$.errors.tagIds").isEqualTo(TAGS_TOO_MANY);
+    }
+
+    @Test
+    void rejectsDeletedOrOtherOfficeTagOnCreate() {
+        var paula = createAdmin(PAULA_NAME, PAULA_EMAIL);
+        var marina = createAdmin(MARINA_NAME, MARINA_EMAIL);
+        UUID listId = createList(paula, createClient(paula, SERGIO_NAME), LIST_NAME);
+        UUID kitchenId = createRoom(paula, listId, KITCHEN);
+        UUID deletedFrete = tagId(paula, FRETE);
+        deleteTag(deletedFrete);
+        var withDeleted = new java.util.HashMap<>(mixer(kitchenId));
+        withDeleted.put("tagIds", List.of(deletedFrete));
+        var withOtherOffice = new java.util.HashMap<>(mixer(kitchenId));
+        withOtherOffice.put("tagIds", List.of(tagId(marina, FRETE)));
+
+        var deletedResult = requestCreate(paula, listId, withDeleted);
+        var otherOfficeResult = requestCreate(paula, listId, withOtherOffice);
+
+        assertThat(deletedResult).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(deletedResult).bodyJson().extractingPath("$.errors.tagIds").isEqualTo(TAG_NOT_IN_OFFICE);
+        assertThat(otherOfficeResult).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(otherOfficeResult).bodyJson().extractingPath("$.errors.tagIds").isEqualTo(TAG_NOT_IN_OFFICE);
+    }
+
+    @Test
+    void updateAllowsKeepingOrRemovingDeletedTagButRejectsAddingDeletedTag() {
+        var paula = createAdmin(PAULA_NAME, PAULA_EMAIL);
+        UUID listId = createList(paula, createClient(paula, SERGIO_NAME), LIST_NAME);
+        UUID kitchenId = createRoom(paula, listId, KITCHEN);
+        UUID freteId = tagId(paula, FRETE);
+        UUID insumoId = tagId(paula, INSUMO);
+        var createBody = new java.util.HashMap<>(mixer(kitchenId));
+        createBody.put("tagIds", List.of(freteId));
+        UUID productId = UUID.fromString(readJson(requestCreate(paula, listId, createBody), "$.id"));
+        deleteTag(freteId);
+        deleteTag(insumoId);
+
+        var keepBody = new java.util.HashMap<>(mixer(kitchenId));
+        keepBody.put("name", STAND_MIXER);
+        keepBody.put("tagIds", List.of(freteId));
+        var kept = requestUpdate(paula, productId, keepBody);
+
+        assertThat(kept).hasStatus(HttpStatus.OK);
+        assertThat(kept).bodyJson().extractingPath("$.tags[*].name").asArray().containsExactly(FRETE);
+        assertThat(kept).bodyJson().extractingPath("$.tags[0].deleted").isEqualTo(true);
+
+        var addDeletedBody = new java.util.HashMap<>(mixer(kitchenId));
+        addDeletedBody.put("tagIds", List.of(freteId, insumoId));
+        var addedDeleted = requestUpdate(paula, productId, addDeletedBody);
+
+        assertThat(addedDeleted).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(addedDeleted).bodyJson().extractingPath("$.errors.tagIds").isEqualTo(TAG_NOT_IN_OFFICE);
+
+        var removeBody = new java.util.HashMap<>(mixer(kitchenId));
+        removeBody.put("tagIds", List.of());
+        var removed = requestUpdate(paula, productId, removeBody);
+
+        assertThat(removed).hasStatus(HttpStatus.OK);
+        assertThat(removed).bodyJson().extractingPath("$.tags").asArray().isEmpty();
+    }
+
     private void deleteCategory(UUID categoryId) {
         jdbc.update("update product_categories set deleted_at = now() where id = ?", categoryId);
+    }
+
+    private void deleteTag(UUID tagId) {
+        jdbc.update("update product_tags set deleted_at = now() where id = ?", tagId);
     }
 
     /** The mixer for 459.00, with notes and two links; the second link has an empty note. */

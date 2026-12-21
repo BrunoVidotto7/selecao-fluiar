@@ -1,6 +1,7 @@
 package br.com.fluiar.selecao.repository;
 
 import br.com.fluiar.selecao.dto.ProductCategoryResponse;
+import br.com.fluiar.selecao.model.CategoryGroup;
 import br.com.fluiar.selecao.model.ProductCategory;
 import jakarta.persistence.LockModeType;
 import java.util.List;
@@ -20,15 +21,15 @@ public interface ProductCategoryRepository extends JpaRepository<ProductCategory
     @Query("select c from ProductCategory c where c.id = :id and c.officeId = :officeId and c.deletedAt is null")
     Optional<ProductCategory> findActiveForUpdate(UUID id, UUID officeId);
 
-    Optional<ProductCategory> findByOfficeIdAndNameKey(UUID officeId, String nameKey);
+    Optional<ProductCategory> findByOfficeIdAndGroupAndNameKey(UUID officeId, CategoryGroup group, String nameKey);
 
     /** The service sorts the result, so the query has no {@code order by}. */
     @Query("""
-            select new br.com.fluiar.selecao.dto.ProductCategoryResponse(c.id, c.name, count(p.id))
+            select new br.com.fluiar.selecao.dto.ProductCategoryResponse(c.id, c.group, c.name, count(p.id))
             from ProductCategory c
             left join Product p on p.category = c
             where c.officeId = :officeId and c.deletedAt is null
-            group by c.id, c.name
+            group by c.id, c.group, c.name
             """)
     List<ProductCategoryResponse> findActiveSummaries(UUID officeId);
 }

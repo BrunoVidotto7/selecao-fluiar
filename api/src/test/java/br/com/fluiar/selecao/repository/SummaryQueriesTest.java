@@ -307,7 +307,9 @@ class SummaryQueriesTest {
 
     private ProductCategory categoryOf(Room room) {
         entityManager.flush();
-        return categoryRepository.findByOfficeIdAndNameKey(room.getList().getClient().getOfficeId(), "outros").orElseThrow();
+        return categoryRepository.findByOfficeIdAndGroupAndNameKey(
+                room.getList().getClient().getOfficeId(), br.com.fluiar.selecao.model.CategoryGroup.AMBIENTACAO,
+                "outros").orElseThrow();
     }
 
     private Product product(Room room, int quantity, BigDecimal unitPrice, boolean bought) {

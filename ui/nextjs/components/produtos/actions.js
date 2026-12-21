@@ -37,6 +37,14 @@ function storeSyncBody(value) {
   return { sourceUrl: value.sourceUrl.trim(), ...(value.variantId == null ? {} : { variantId: value.variantId }) };
 }
 
+function tagIdsBody(value) {
+  if (value == null) return [];
+  if (!Array.isArray(value) || !Array.from(value).every((id) => isUuid(id))) {
+    throw new ApiError(HTTP_BAD_REQUEST, INVALID_INPUT_DETAIL);
+  }
+  return [...value];
+}
+
 function productBody(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)
       || typeof input.name !== 'string' || !isUuid(input.roomId) || !isUuid(input.categoryId)
@@ -57,6 +65,7 @@ function productBody(input) {
     unitPrice: input.unitPrice ?? null, notes: input.notes ?? null,
     ...(input.bought == null ? {} : { bought: input.bought }),
     links: (input.links ?? []).map((link) => ({ url: link.url, note: link.note ?? null })),
+    tagIds: tagIdsBody(input.tagIds),
   };
 }
 
@@ -71,7 +80,7 @@ async function requireProductInList(listId, productId) {
 /**
  * @param {string} listId
  * @param {null | string} productId
- * @param {{ roomId: string, categoryId: string, name: string, quantity: number, unitPrice?: number | null, notes?: string | null, bought?: boolean | null, links?: { url: string, note?: string | null }[] | null }} input
+ * @param {{ roomId: string, categoryId: string, tagIds?: string[] | null, name: string, quantity: number, unitPrice?: number | null, notes?: string | null, bought?: boolean | null, links?: { url: string, note?: string | null }[] | null }} input
  * @returns {Promise<import('@/lib/api.server').ActionResult<import('../listas/queries.server').ProductResponse>>}
  */
 export async function saveProduct(listId, productId, input) {

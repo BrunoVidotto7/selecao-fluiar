@@ -5,10 +5,11 @@ import { unstable_rethrow, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Button from '../ui/Button';
 import { Crumbs, EmptyState } from '../ui/Display';
-import { Segmented, Select } from '../ui/Fields';
+import { Segmented } from '../ui/Fields';
 import { useToast } from '../feedback/Feedback';
 import { brl, splitTitle } from '@/lib/format';
-import { matchesCategory, useCategoryFilter } from '@/lib/category-filter';
+import { matchesListFilters, useListFilters } from '@/lib/category-filter';
+import ListFilterSelects, { filteredEmptyText } from './ListFilterSelects';
 import RoomTable from './RoomTable';
 import ClientView from './ClientView';
 import PrintBar from './PrintBar';
@@ -38,7 +39,7 @@ function ShoppingListContent({ list, signature }) {
   const internalFields = INTERNAL_LABELS.filter(([key]) => list[key]).map(([key, label]) => [label, list[key]]);
   const [mode, setMode] = useState('edit'); // 'edit' | 'view'
   const [filter, setFilter] = useState('all'); // 'all' | 'pend' | 'done'
-  const [categoryId, setCategoryId, categories] = useCategoryFilter(rooms);
+  const filters = useListFilters(rooms);
   const print = usePrintSelection(rooms); // Unfiltered rooms: the selection survives filters.
   const toast = useToast();
   const router = useRouter();
@@ -84,8 +85,8 @@ function ShoppingListContent({ list, signature }) {
     return operation;
   };
 
-  const unfiltered = filter === 'all' && !categoryId;
-  const visibleRooms = rooms.map((r) => ({ ...r, shown: r.products.filter((it) => (filter === 'all' || (filter === 'done') === it.bought) && matchesCategory(it, categoryId)) }))
+  const unfiltered = filter === 'all' && !filters.hasActiveFilter;
+  const visibleRooms = rooms.map((r) => ({ ...r, shown: r.products.filter((it) => (filter === 'all' || (filter === 'done') === it.bought) && matchesListFilters(it, filters)) }))
     .filter((r) => unfiltered || r.shown.length);
 
   return (
@@ -123,8 +124,7 @@ function ShoppingListContent({ list, signature }) {
         <div className="listbar">
           {stats.totalProducts > 0 && <Segmented label="Mostrar itens" value={filter} onChange={setFilter}
             options={[{ value: 'all', label: 'Todos', count: stats.totalProducts }, { value: 'pend', label: 'Pendentes', count: stats.pendingProducts }, { value: 'done', label: 'Comprados', count: stats.boughtProducts }]} />}
-          {stats.totalProducts > 0 && <Select id="category-filter" label="Categoria" placeholder="Todas as categorias"
-            value={categoryId} onChange={(e) => setCategoryId(e.target.value)} options={categories} />}
+          {stats.totalProducts > 0 && <ListFilterSelects filters={filters} />}
           {mode === 'edit' && <div className="btns">
             <Button href={`${base}/editar`} variant="ghost" size="sm" icon="edit">Editar lista</Button>
             <Button href={`${base}/ambientes`} variant="ghost" size="sm">Gerenciar ambientes</Button>
@@ -146,8 +146,7 @@ function ShoppingListContent({ list, signature }) {
           </EmptyState>
         </div>
       ) : !visibleRooms.length ? (
-        <p className="filtered-empty">{categoryId ? 'Nenhum item desta categoria com esse status.'
-          : filter === 'done' ? 'Nenhum item comprado ainda.' : 'Todos os itens já foram comprados.'}</p>
+        <p className="filtered-empty">{filteredEmptyText(filters.hasActiveFilter, filter)}</p>
       ) : mode === 'view' ? (
         <ClientView rooms={visibleRooms.map((r) => ({ ...r, products: r.shown }))} selected={print.selected}
           onSelect={print.toggle} onSelectRoom={print.toggleRoom} isRoomSelected={print.isRoomSelected} />

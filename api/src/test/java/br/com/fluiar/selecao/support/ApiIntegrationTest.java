@@ -207,16 +207,31 @@ public abstract class ApiIntegrationTest {
         return UUID.fromString(readJson(result, "$.id"));
     }
 
-    /** Creates a product with quantity 1, no price and no links in the room through the API, and returns its id. */
+    protected UUID categoryId(TestSession session, br.com.fluiar.selecao.model.CategoryGroup group, String name) {
+        return jdbc.queryForObject(
+                "select id from product_categories where office_id = ? and category_group = ? and name = ?",
+                UUID.class, session.officeId(), group.name(), name);
+    }
+
     protected UUID categoryId(TestSession session, String name) {
+        if (br.com.fluiar.selecao.model.ProductCategory.DEFAULT_NAME.equals(name)) {
+            return categoryId(session, br.com.fluiar.selecao.model.CategoryGroup.AMBIENTACAO, name);
+        }
         return jdbc.queryForObject("select id from product_categories where office_id = ? and name = ?", UUID.class,
                 session.officeId(), name);
     }
 
-    protected br.com.fluiar.selecao.model.ProductCategory defaultCategory(UUID officeId) {
-        return categoryRepository.findByOfficeIdAndNameKey(officeId, "outros").orElseThrow();
+    protected UUID tagId(TestSession session, String name) {
+        return jdbc.queryForObject("select id from product_tags where office_id = ? and name = ?", UUID.class,
+                session.officeId(), name);
     }
 
+    protected br.com.fluiar.selecao.model.ProductCategory defaultCategory(UUID officeId) {
+        return categoryRepository.findByOfficeIdAndGroupAndNameKey(
+                officeId, br.com.fluiar.selecao.model.CategoryGroup.AMBIENTACAO, "outros").orElseThrow();
+    }
+
+    /** Creates a product with quantity 1, no price and no links in the room through the API, and returns its id. */
     protected UUID createProduct(TestSession session, UUID listId, UUID roomId, String name) {
         var result = mvc.post().uri("/api/lists/{listId}/products", listId)
                 .header(HttpHeaders.AUTHORIZATION, bearer(session))

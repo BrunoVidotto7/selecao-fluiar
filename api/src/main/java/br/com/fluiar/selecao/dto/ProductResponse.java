@@ -18,12 +18,13 @@ public record ProductResponse(
         List<ClientNoteResponse> clientNotes,
         boolean bought,
         String imageUrl,
-        List<ProductLinkDto> links, ProductStoreSyncResponse storeSync) {
+        List<ProductLinkDto> links, ProductStoreSyncResponse storeSync, List<ProductTagRef> tags) {
 
     public static ProductResponse of(Product product) {
         return new ProductResponse(product.getId(), product.getRoom().getId(),
                 ProductCategoryRef.of(product.getCategory()), product.getName(),
                 product.getQuantity(), product.getUnit(), product.getUnitPrice(), product.getNotes(), ClientNoteResponse.of(product), product.isBought(),
-                ImageUrls.of(product.getImageId()), product.getLinks().stream().map(ProductLinkDto::of).toList(), ProductStoreSyncResponse.of(product.getStoreSync()));
+                ImageUrls.of(product.getImageId()), product.getLinks().stream().map(ProductLinkDto::of).toList(),
+                ProductStoreSyncResponse.of(product.getStoreSync()), ProductTagRef.sortedOf(product.getTags()));
     }
 }

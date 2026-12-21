@@ -2,6 +2,7 @@ package br.com.fluiar.selecao.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import br.com.fluiar.selecao.model.CategoryGroup;
 import br.com.fluiar.selecao.model.ProductCategory;
 import br.com.fluiar.selecao.support.ApiIntegrationTest;
 import java.util.List;
@@ -11,37 +12,154 @@ import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 class ProductCategoryMigrationTest extends ApiIntegrationTest {
 
-    private static final List<String> DEFAULT_NAMES = List.of("Marcenaria", "Mobiliário solto", "Pedras",
-            "Louças e metais", "Vidros e espelhos", "Esquadrias", "Pisos, revestimentos e rodapés",
-            "Eletrodomésticos", "Equipamentos", "Luminotécnica", "Elétrica", "Hidráulica", "Adornos",
-            "Acessibilidade", "Têxteis", "Forros", "Acústica", "Tintas e texturas", "Outros");
+    private static final List<String> CIVIL_NAMES = List.of(
+            "Pedras", "Louças e metais", "Vidros e espelhos", "Esquadrias",
+            "Pisos, revestimentos e rodapés", "Elétrica", "Hidráulica", "Luminotécnica",
+            "Climatização", "Acessibilidade", "Forros", "Acústica", "Tintas e texturas", "Outros");
+
+    private static final List<String> AMBIENTACAO_NAMES = List.of(
+            "Marcenaria", "Mobiliário solto", "Eletrodomésticos", "Equipamentos",
+            "Iluminação decorativa", "Adornos", "Têxteis", "Outros");
+
+    private static final List<String> DEFAULT_TAG_NAMES = List.of(
+            "Material", "Insumo", "Frete", "Mão de obra");
+
+    private static final List<String> V13_CIVIL_NAMES = CIVIL_NAMES.stream()
+            .filter(name -> !name.equals("Climatização") && !name.equals("Outros"))
+            .toList();
+
+    private static final List<String> V13_AMBIENTACAO_NAMES = AMBIENTACAO_NAMES.stream()
+            .filter(name -> !name.equals("Iluminação decorativa") && !name.equals("Outros"))
+            .toList();
 
     @Autowired
     private DataSource dataSource;
 
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
     @Test
-    void newOfficeGetsTheNineteenDefaultCategories() {
+    void newOfficeGetsTwentyTwoGroupedCategoriesAndFourDefaultTags() {
         var admin = createAdmin("Paula", "paula@example.com");
 
-        var names = jdbc.queryForList("select name from product_categories where office_id = ? and deleted_at is null",
+        var civilNames = jdbc.queryForList(
+                "select name from product_categories where office_id = ? and category_group = ? and deleted_at is null",
+                String.class, admin.officeId(), CategoryGroup.CIVIL.name());
+        var ambientacaoNames = jdbc.queryForList(
+                "select name from product_categories where office_id = ? and category_group = ? and deleted_at is null",
+                String.class, admin.officeId(), CategoryGroup.AMBIENTACAO.name());
+        var tagNames = jdbc.queryForList(
+                "select name from product_tags where office_id = ? and deleted_at is null",
                 String.class, admin.officeId());
 
-        assertThat(DEFAULT_NAMES).hasSize(19);
-        assertThat(names).containsExactlyInAnyOrderElementsOf(DEFAULT_NAMES);
+        assertThat(CIVIL_NAMES).hasSize(14);
+        assertThat(AMBIENTACAO_NAMES).hasSize(8);
+        assertThat(civilNames).containsExactlyInAnyOrderElementsOf(CIVIL_NAMES);
+        assertThat(ambientacaoNames).containsExactlyInAnyOrderElementsOf(AMBIENTACAO_NAMES);
+        assertThat(tagNames).containsExactlyInAnyOrderElementsOf(DEFAULT_TAG_NAMES);
     }
 
     @Test
     void seededKeysMatchJavaNormalization() {
         createAdmin("Paula", "paula@example.com");
 
-        var rows = jdbc.queryForList("select name, name_key from product_categories");
+        var categoryRows = jdbc.queryForList("select name, name_key from product_categories");
+        var tagRows = jdbc.queryForList("select name, name_key from product_tags");
 
-        assertThat(rows).hasSize(19);
-        for (Map<String, Object> row : rows) {
+        assertThat(categoryRows).hasSize(22);
+        for (Map<String, Object> row : categoryRows) {
             assertThat(row.get("name_key")).isEqualTo(ProductCategory.keyOf((String) row.get("name")));
+        }
+        assertThat(tagRows).hasSize(4);
+        for (Map<String, Object> row : tagRows) {
+            assertThat(row.get("name_key")).isEqualTo(ProductCategory.keyOf((String) row.get("name")));
+        }
+    }
+
+    @Test
+    void migratingFromV13ClassifiesExistingAndCustomCategoriesSafely() {
+        String schema = "migration_v14_check";
+        try {
+            Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).target("13").load().migrate();
+
+            UUID office1 = UUID.randomUUID();
+            UUID client = UUID.randomUUID();
+            UUID list = UUID.randomUUID();
+            UUID room = UUID.randomUUID();
+            UUID product = UUID.randomUUID();
+            UUID office2 = UUID.randomUUID();
+            UUID[] oldOutrosIdHolder = new UUID[1];
+
+            // V10's trigger resolves product_categories via search_path, so inserts into the isolated schema need it set.
+            new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+                jdbc.execute("set local search_path to " + schema);
+                jdbc.update("insert into offices (id, name, created_at, updated_at) values (?, 'Office 1', now(), now())", office1);
+                jdbc.update("insert into clients (id, office_id, name, email, phone, created_at, updated_at) values (?, ?, 'Client', 'client@example.com', '31999999999', now(), now())", client, office1);
+                jdbc.update("insert into shopping_lists (id, client_id, name, share_token, created_at, updated_at) values (?, ?, 'Home', 'token', now(), now())", list, client);
+                jdbc.update("insert into rooms (id, list_id, name, position, created_at) values (?, ?, 'Kitchen', 0, now())", room, list);
+
+                UUID oldOutrosId = jdbc.queryForObject(
+                        "select id from product_categories where office_id = ? and name_key = 'outros'",
+                        UUID.class, office1);
+                oldOutrosIdHolder[0] = oldOutrosId;
+                jdbc.update("insert into products (id, room_id, category_id, name, quantity, created_at, updated_at) values (?, ?, ?, 'Chair', 1, now(), now())",
+                        product, room, oldOutrosId);
+                jdbc.update("insert into product_categories (id, office_id, name, name_key, created_at, updated_at) values (?, ?, 'Paisagismo', 'paisagismo', now(), now())",
+                        UUID.randomUUID(), office1);
+                jdbc.update("insert into product_categories (id, office_id, name, name_key, created_at, updated_at) values (?, ?, 'Climatização', 'climatizacao', now(), now())",
+                        UUID.randomUUID(), office1);
+
+                jdbc.update("insert into offices (id, name, created_at, updated_at) values (?, 'Office 2', now(), now())", office2);
+                jdbc.update("update product_categories set deleted_at = now() where office_id = ? and name_key = 'outros'", office2);
+            });
+            UUID oldOutrosId = oldOutrosIdHolder[0];
+
+            Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).target("14").load().migrate();
+
+            var office1Civil = jdbc.queryForList(
+                    "select name from " + schema + ".product_categories where office_id = ? and category_group = 'CIVIL'",
+                    String.class, office1);
+            var office1Ambientacao = jdbc.queryForList(
+                    "select name from " + schema + ".product_categories where office_id = ? and category_group = 'AMBIENTACAO'",
+                    String.class, office1);
+            assertThat(office1Civil).containsExactlyInAnyOrderElementsOf(CIVIL_NAMES);
+            assertThat(office1Civil).containsAll(V13_CIVIL_NAMES).contains("Climatização", "Outros");
+            assertThat(office1Ambientacao).containsAll(V13_AMBIENTACAO_NAMES)
+                    .contains("Outros", "Paisagismo", "Iluminação decorativa")
+                    .hasSize(9);
+
+            var productCategory = jdbc.queryForMap(
+                    "select pc.id, pc.category_group, pc.name from " + schema + ".products p join "
+                            + schema + ".product_categories pc on pc.id = p.category_id where p.id = ?",
+                    product);
+            assertThat(productCategory.get("id")).isEqualTo(oldOutrosId);
+            assertThat(productCategory.get("category_group")).isEqualTo("AMBIENTACAO");
+            assertThat(productCategory.get("name")).isEqualTo("Outros");
+
+            var office1Tags = jdbc.queryForList(
+                    "select name from " + schema + ".product_tags where office_id = ?", String.class, office1);
+            assertThat(office1Tags).containsExactlyInAnyOrderElementsOf(DEFAULT_TAG_NAMES);
+
+            var office2CivilOutros = jdbc.queryForMap(
+                    "select name, deleted_at from " + schema + ".product_categories where office_id = ? and category_group = 'CIVIL' and name_key = 'outros'",
+                    office2);
+            var office2AmbientacaoOutros = jdbc.queryForMap(
+                    "select name, deleted_at from " + schema + ".product_categories where office_id = ? and category_group = 'AMBIENTACAO' and name_key = 'outros'",
+                    office2);
+            var office2Tags = jdbc.queryForList(
+                    "select name from " + schema + ".product_tags where office_id = ?", String.class, office2);
+            assertThat(office2CivilOutros.get("name")).isEqualTo("Outros");
+            assertThat(office2CivilOutros.get("deleted_at")).isNull();
+            assertThat(office2AmbientacaoOutros.get("name")).isEqualTo("Outros");
+            assertThat(office2AmbientacaoOutros.get("deleted_at")).isNotNull();
+            assertThat(office2Tags).containsExactlyInAnyOrderElementsOf(DEFAULT_TAG_NAMES);
+        } finally {
+            jdbc.execute("drop schema if exists " + schema + " cascade");
         }
     }
 

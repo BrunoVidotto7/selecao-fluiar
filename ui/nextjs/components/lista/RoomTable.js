@@ -7,6 +7,7 @@ import Icon from '../ui/Icon';
 import { priceText } from '@/lib/format';
 import ProductThumb from './ProductThumb';
 import ClientChangeDetails from '../client-changes/ClientChangeDetails';
+import ItemClassification from './ItemClassification';
 import ItemLinks from './ItemLinks';
 import StoreSyncStatus from '../produtos/StoreSyncStatus';
 import ProfileNotes from './ProfileNotes';
@@ -162,7 +163,7 @@ function ItemRow({ item, listBase, pending, printed, onPrint, onToggle, onQty, o
                 aria-label={armed ? `Confirmar remoção de ${item.name}` : `Remover ${item.name}`}
                 onClick={remove}>{armed ? 'remover?' : '×'}</button>
             </div>
-            <span className="ro-cat">{item.category.name}</span>
+            <ItemClassification category={item.category} tags={item.tags} />
             <span className="price">{priceText(item)}</span>
             <StoreSyncStatus sync={item.storeSync} />
           </div>

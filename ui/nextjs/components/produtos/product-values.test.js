@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { toProductRequest, validateProductLinks, productFieldMap } from './product-values';
-import { ROOM } from '@/test-support/fixtures';
+import { ROOM, TAGS } from '@/test-support/fixtures';
 
 const values = {
   nome: ' Batedeira ', amb: ROOM.id, qtd: '2', unidade: 'UNIT', preco: '0,00', obs: '', bought: false,
@@ -10,13 +10,13 @@ const values = {
 test('payloads preserve zero and omit only entirely blank link rows', () => {
   expect(toProductRequest(values)).toEqual({
     name: 'Batedeira', roomId: ROOM.id, quantity: 2, unit: 'UNIT', unitPrice: 0, notes: null, bought: false,
-    links: [{ url: 'https://loja.com/item', note: 'Azul' }],
+    links: [{ url: 'https://loja.com/item', note: 'Azul' }], tagIds: [],
   });
   expect(toProductRequest({ ...values, preco: '' }).unitPrice).toBeNull();
   expect(toProductRequest({ ...values, preco: '1.234,56', obs: ' Medidas ', bought: true,
     links: [{ id: 'row7', url: 'https://loja.com', note: ' ' }] })).toEqual({
     name: 'Batedeira', roomId: ROOM.id, quantity: 2, unit: 'UNIT', unitPrice: 1234.56, notes: 'Medidas', bought: true,
-    links: [{ url: 'https://loja.com', note: null }],
+    links: [{ url: 'https://loja.com', note: null }], tagIds: [],
   });
 });
 
@@ -56,9 +56,10 @@ test('the ten-link limit counts only filled rows', () => {
     .toBe('Adicione no máximo 10 links.');
 });
 
-test('payloads carry the chosen category', () => {
-  expect(toProductRequest({ ...values, categoryId: 'c1' }).categoryId).toBe('c1');
-  expect(productFieldMap(values).categoryId).toBe('categoryId');
+test('payloads carry the chosen category and tags', () => {
+  const tagIds = TAGS.map((tag) => tag.id);
+  expect(toProductRequest({ ...values, categoryId: 'c1', tagIds })).toMatchObject({ categoryId: 'c1', tagIds });
+  expect(productFieldMap(values)).toMatchObject({ categoryId: 'categoryId', tagIds: 'tagIds' });
 });
 
 test('square meter quantities parse the pt-BR decimal and send the unit', () => {

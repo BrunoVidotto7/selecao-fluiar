@@ -29,7 +29,9 @@ test('purchase filters and counts use the saved list and do not erase note draft
   fireEvent.click(screen.getByRole('button', { name: /Comprados/ }));
   expect(screen.getByText('Nenhum item comprado ainda.')).toBeTruthy();
 });
-const LUZ = { id: '55555555-5555-4555-8555-555555555552', name: 'Luminotécnica', deleted: false };
+const LUZ = { id: '55555555-5555-4555-8555-555555555552', group: 'CIVIL', name: 'Luminotécnica', deleted: false };
+const FRETE = { id: '66666666-6666-4666-8666-666666666661', name: 'Frete', deleted: false };
+const ANTIGA = { id: '66666666-6666-4666-8666-666666666663', name: 'Antiga', deleted: true };
 const twoCategories = {
   ...CLIENT_LIST,
   stats: { totalProducts: 2, boughtProducts: 1, pendingProducts: 1 },
@@ -37,9 +39,11 @@ const twoCategories = {
     { ...CLIENT_PRODUCT, id: '44444444-4444-4444-8444-444444447777', name: 'Pendente', category: LUZ, bought: true }] }],
 };
 const choose = (value) => fireEvent.change(screen.getByRole('combobox', { name: 'Categoria' }), { target: { value } });
+const chooseGroup = (value) => fireEvent.change(screen.getByRole('combobox', { name: 'Grupo' }), { target: { value } });
+const chooseTag = (value) => fireEvent.change(screen.getByRole('combobox', { name: 'Tag' }), { target: { value } });
 test('filters items by category and shows the label', () => {
   render(<FeedbackProvider><ClientShoppingList list={twoCategories} /></FeedbackProvider>);
-  expect(screen.getAllByText('Luminotécnica', { selector: '.ro-cat' })).toHaveLength(1);
+  expect(screen.getAllByText('Civil · Luminotécnica', { selector: '.ro-cat' })).toHaveLength(1);
   choose(LUZ.id);
   expect(screen.getByText('Pendente').closest('tr').hidden).toBe(false);
   expect(screen.getByText(CLIENT_PRODUCT.name).closest('tr').hidden).toBe(true);
@@ -48,7 +52,7 @@ test('combines category with status and keeps the category', () => {
   render(<FeedbackProvider><ClientShoppingList list={twoCategories} /></FeedbackProvider>);
   choose(LUZ.id);
   fireEvent.click(screen.getByRole('button', { name: /Pendentes/ }));
-  expect(screen.getByText('Nenhum item desta categoria com esse status.')).toBeTruthy();
+  expect(screen.getByText('Nenhum item encontrado com esses filtros.')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: /Todos/ }));
   expect(screen.getByRole('combobox', { name: 'Categoria' }).value).toBe(LUZ.id);
 });
@@ -58,6 +62,29 @@ test('falls back to all when the category disappears', () => {
   const only = { ...twoCategories, rooms: [{ ...twoCategories.rooms[0], products: [CLIENT_PRODUCT] }] };
   rendered.rerender(<FeedbackProvider><ClientShoppingList list={only} /></FeedbackProvider>);
   expect(screen.getByRole('combobox', { name: 'Categoria' }).value).toBe('');
+});
+test('combines group, category, conditional tag and status filters with empty message', () => {
+  const withTags = {
+    ...twoCategories,
+    rooms: [{ ...CLIENT_LIST.rooms[0], products: [
+      { ...CLIENT_PRODUCT, tags: [FRETE] },
+      { ...CLIENT_PRODUCT, id: '44444444-4444-4444-8444-444444447777', name: 'Pendente', category: LUZ, bought: true, tags: [ANTIGA] },
+    ] }],
+  };
+  const { rerender } = render(<FeedbackProvider><ClientShoppingList list={twoCategories} /></FeedbackProvider>);
+  expect(screen.queryByRole('combobox', { name: 'Tag' })).toBeNull();
+  rerender(<FeedbackProvider><ClientShoppingList list={withTags} /></FeedbackProvider>);
+  expect(screen.getByText('Antiga', { selector: '.ro-tag' })).toBeTruthy();
+  expect([...screen.getByRole('combobox', { name: 'Tag' }).querySelectorAll('option')].map((o) => o.textContent))
+    .toEqual(['Todas as tags', 'Frete']);
+  choose(LUZ.id);
+  chooseGroup('AMBIENTACAO');
+  expect(screen.getByRole('combobox', { name: 'Categoria' }).value).toBe('');
+  chooseTag(FRETE.id);
+  expect(screen.getByText(CLIENT_PRODUCT.name).closest('tr').hidden).toBe(false);
+  expect(screen.getByText('Pendente').closest('tr').hidden).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: /Comprados/ }));
+  expect(screen.getByText('Nenhum item encontrado com esses filtros.')).toBeTruthy();
 });
 test('quantities show the pt-BR number with the unit label', () => {
   const area = { ...CLIENT_PRODUCT, id: '44444444-4444-4444-8444-444444448888', name: 'Tapete', unit: 'SQUARE_METER', quantity: 12.5 };
@@ -129,4 +156,15 @@ test('editors keep their own text in the editor and see the other notes below it
   expect(screen.getByText('Paulo: nota do Paulo')).toBeTruthy();
   expect(screen.queryByText('Mariana: minha nota')).toBeNull();
   expect(screen.getByText(/confirmar medida/)).toBeTruthy();
+});
+test.each([false, true])('readers and editors see group, category and tag badges (canEdit=%s)', (canEdit) => {
+  const list = {
+    ...CLIENT_LIST,
+    canEdit,
+    rooms: [{ ...CLIENT_LIST.rooms[0], products: [{ ...CLIENT_PRODUCT, tags: [FRETE, ANTIGA] }] }],
+  };
+  render(<FeedbackProvider><ClientShoppingList list={list} /></FeedbackProvider>);
+  expect(screen.getByText('Ambientação · Eletrodomésticos', { selector: '.ro-cat' })).toBeTruthy();
+  const tagList = screen.getByRole('list', { name: 'Tags' });
+  expect([...tagList.querySelectorAll('.ro-tag')].map((el) => el.textContent)).toEqual(['Frete', 'Antiga']);
 });

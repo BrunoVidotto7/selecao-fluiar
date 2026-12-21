@@ -16,7 +16,7 @@ class ProductCategoryTest {
 
     @Test
     void renameChangesNameAndKey() {
-        var category = new ProductCategory(UUID.randomUUID(), "Pedras");
+        var category = new ProductCategory(UUID.randomUUID(), CategoryGroup.CIVIL, "Pedras");
 
         category.rename("Têxteis Finos");
 
@@ -26,7 +26,7 @@ class ProductCategoryTest {
 
     @Test
     void deleteMarksDeletedAndRestoreBringsItBackWithNewName() {
-        var category = new ProductCategory(UUID.randomUUID(), "Pedras");
+        var category = new ProductCategory(UUID.randomUUID(), CategoryGroup.CIVIL, "Pedras");
 
         category.delete(Instant.parse("2026-01-01T00:00:00Z"));
         assertThat(category.isDeleted()).isTrue();
