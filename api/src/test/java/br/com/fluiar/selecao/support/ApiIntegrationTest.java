@@ -221,6 +221,11 @@ public abstract class ApiIntegrationTest {
                 session.officeId(), name);
     }
 
+    protected UUID tagId(TestSession session, String name) {
+        return jdbc.queryForObject("select id from product_tags where office_id = ? and name = ?", UUID.class,
+                session.officeId(), name);
+    }
+
     protected br.com.fluiar.selecao.model.ProductCategory defaultCategory(UUID officeId) {
         return categoryRepository.findByOfficeIdAndGroupAndNameKey(
                 officeId, br.com.fluiar.selecao.model.CategoryGroup.AMBIENTACAO, "outros").orElseThrow();

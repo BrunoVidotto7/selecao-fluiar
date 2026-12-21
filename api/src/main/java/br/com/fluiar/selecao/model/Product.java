@@ -10,6 +10,8 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
@@ -19,8 +21,10 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.Formula;
@@ -48,6 +52,13 @@ public class Product {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     private ProductCategory category;
+
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "product_tag_assignments",
+            joinColumns = @JoinColumn(name = "product_id"),
+            inverseJoinColumns = @JoinColumn(name = "tag_id"))
+    private Set<ProductTag> tags = new LinkedHashSet<>();
 
     @jakarta.persistence.Embedded
     private ProductStoreSync storeSync = new ProductStoreSync();
@@ -130,6 +141,10 @@ public class Product {
 
     public ProductCategory getCategory() {
         return category;
+    }
+
+    public Set<ProductTag> getTags() {
+        return tags;
     }
 
     public String getName() {

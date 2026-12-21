@@ -46,6 +46,11 @@ public final class ErrorMessages {
     public static final String CATEGORY_NAME_TOO_LONG = "Use até 60 caracteres.";
     public static final String CATEGORY_NAME_IN_USE = "Já existe uma categoria com esse nome neste grupo.";
     public static final String CATEGORY_NOT_IN_OFFICE = "Escolha uma categoria do escritório.";
+    public static final String TAG_NAME_REQUIRED = "Informe o nome da tag.";
+    public static final String TAG_NAME_TOO_LONG = "Use até 60 caracteres.";
+    public static final String TAG_NAME_IN_USE = "Já existe uma tag com esse nome.";
+    public static final String TAG_NOT_IN_OFFICE = "Escolha apenas tags do escritório.";
+    public static final String TAGS_TOO_MANY = "Adicione no máximo 20 tags.";
     public static final String ROOM_NOT_IN_LIST = "Escolha um ambiente desta lista.";
     public static final String QUANTITY_UNIT_INVALID = "Use um número inteiro de 1 a 999.";
     public static final String QUANTITY_AREA_INVALID = "Use um valor de 0,01 a 999,99, com até 2 casas decimais.";
