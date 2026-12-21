@@ -3,9 +3,11 @@ import { formatQuantity } from '@/lib/quantity';
 import { useEffect, useRef, useState } from 'react';
 import { unstable_rethrow, useRouter } from 'next/navigation';
 import { Crumbs, EmptyState } from '../ui/Display';
-import { Segmented, Select } from '../ui/Fields';
+import { Segmented } from '../ui/Fields';
 import { useToast } from '../feedback/Feedback';
+import ItemClassification from '../lista/ItemClassification';
 import ItemLinks from '../lista/ItemLinks';
+import ListFilterSelects, { filteredEmptyText } from '../lista/ListFilterSelects';
 import ProductThumb from '../lista/ProductThumb';
 import ProductClientNotesEditor from '../lista/ProductClientNotesEditor';
 import ProfileNotes from '../lista/ProfileNotes';
@@ -14,7 +16,7 @@ import PrintSheet from '../lista/PrintSheet';
 import usePrintSelection from '../lista/usePrintSelection';
 import { ListNote, ListSignature } from '../lista/ListFooter';
 import { priceText, splitTitle } from '@/lib/format';
-import { matchesCategory, useCategoryFilter } from '@/lib/category-filter';
+import { matchesListFilters, useListFilters } from '@/lib/category-filter';
 import { setClientPurchase, saveClientNotes } from './actions';
 
 const SAVE_FAILED_DETAIL = 'Não conseguimos salvar agora. Tente novamente.';
@@ -25,7 +27,7 @@ export default function ClientShoppingList({ list }) {
 
 function ListContent({ list }) {
   const [filter, setFilter] = useState('all');
-  const [categoryId, setCategoryId, categories] = useCategoryFilter(list.rooms);
+  const filters = useListFilters(list.rooms);
   const print = usePrintSelection(list.rooms); // Unfiltered rooms: the selection survives filters.
   const [pendingIds, setPendingIds] = useState(new Set());
   const pending = useRef(new Set());
@@ -63,7 +65,7 @@ function ListContent({ list }) {
     if (mounted.current && result.ok) router.refresh();
     return result;
   };
-  const matches = (product) => (filter === 'all' || (filter === 'done') === product.bought) && matchesCategory(product, categoryId);
+  const matches = (product) => (filter === 'all' || (filter === 'done') === product.bought) && matchesListFilters(product, filters);
   const visibleCount = list.rooms.reduce((total, room) => total + room.products.filter(matches).length, 0);
   return <div className="listdoc">
     <Crumbs items={[{ href: '/minhas-listas', label: 'Minhas listas' }, { label: list.name }]} />
@@ -76,8 +78,7 @@ function ListContent({ list }) {
         { value: 'pending', label: 'Pendentes', count: list.stats.pendingProducts },
         { value: 'done', label: 'Comprados', count: list.stats.boughtProducts },
       ]} />
-        <Select id="category-filter" label="Categoria" placeholder="Todas as categorias"
-          value={categoryId} onChange={(event) => setCategoryId(event.target.value)} options={categories} /></div>
+        <ListFilterSelects filters={filters} /></div>
       {list.rooms.filter((room) => room.products.length).map((room) => <section key={room.id} hidden={!room.products.some(matches)}>
         <div className="roomhead"><h2>{room.name}</h2><span>{room.products.filter((product) => product.bought).length} de {room.products.length} comprados</span></div>
         <div className="tbl view"><table>
@@ -93,7 +94,7 @@ function ListContent({ list }) {
             <td className="qt"><span className="ro-qty">{formatQuantity(product.quantity, product.unit)}</span></td>
             <td className="it"><div className="itm">
               <ProductThumb imageUrl={product.imageUrl} />
-              <div className="txt"><span className="ro-name">{product.name}</span><span className="ro-cat">{product.category.name}</span>
+              <div className="txt"><span className="ro-name">{product.name}</span><ItemClassification category={product.category} tags={product.tags} />
                 <span className="price">{priceText(product)}</span></div>
             </div></td>
             <td><ItemLinks links={product.links} empty="Opções em breve" />
@@ -107,8 +108,7 @@ function ListContent({ list }) {
           </tr>)}</tbody>
         </table></div>
       </section>)}
-      {!visibleCount && <p className="filtered-empty">{categoryId ? 'Nenhum item desta categoria com esse status.'
-        : filter === 'done' ? 'Nenhum item comprado ainda.' : 'Todos os itens já foram comprados.'}</p>}
+      {!visibleCount && <p className="filtered-empty">{filteredEmptyText(filters.hasActiveFilter, filter)}</p>}
     </> : <EmptyState icon="bag" title="Esta lista ainda não tem produtos" text="O escritório está preparando sua seleção." />}
     <PrintBar count={print.selected.size} onPrint={() => window.print()} onClear={print.clear} />
     <PrintSheet title={list.name} rooms={list.rooms} selected={print.selected} />

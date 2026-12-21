@@ -205,3 +205,19 @@ test('a failing note delete does not become an unhandled rejection', async () =>
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Excluir' })); });
   expect(onDeleteNote).toHaveBeenCalledTimes(1);
 });
+
+test('renders group and category label and tag badges including deleted tags', () => {
+  const tags = [
+    { id: 't1', name: 'Frete', deleted: false },
+    { id: 't2', name: 'Antiga', deleted: true },
+  ];
+  renderRoom({ products: [{ ...PRODUCT, tags }] });
+  expect(screen.getByText('Ambientação · Eletrodomésticos', { selector: '.ro-cat' })).toBeTruthy();
+  const list = screen.getByRole('list', { name: 'Tags' });
+  expect([...list.querySelectorAll('.ro-tag')].map((el) => el.textContent)).toEqual(['Frete', 'Antiga']);
+});
+
+test('omits tag list when the item has no tags', () => {
+  renderRoom({ products: [{ ...PRODUCT, tags: [] }] });
+  expect(screen.queryByRole('list', { name: 'Tags' })).toBeNull();
+});

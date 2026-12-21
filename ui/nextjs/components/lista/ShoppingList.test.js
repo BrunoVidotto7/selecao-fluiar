@@ -510,8 +510,10 @@ test('deleted products do not render ghost rows and bought highlights retain the
   await act(async () => {});
 });
 
-const ELETRO = PRODUCT.category;
-const LUZ = { id: '55555555-5555-4555-8555-555555555552', name: 'Luminotécnica', deleted: false };
+const LUZ = { id: '55555555-5555-4555-8555-555555555552', group: 'CIVIL', name: 'Luminotécnica', deleted: false };
+const FRETE = { id: '66666666-6666-4666-8666-666666666661', name: 'Frete', deleted: false };
+const MATERIAL = { id: '66666666-6666-4666-8666-666666666662', name: 'Material', deleted: false };
+const ANTIGA = { id: '66666666-6666-4666-8666-666666666663', name: 'Antiga', deleted: true };
 const categorized = (overrides = {}) => ({
   ...fullList,
   rooms: [
@@ -526,7 +528,22 @@ const categorized = (overrides = {}) => ({
   ],
   ...overrides,
 });
+const tagged = () => ({
+  ...fullList,
+  rooms: [
+    { ...ROOM, products: [
+      { ...PRODUCT, unitPrice: 10, links: [], tags: [FRETE] },
+      { ...SECOND_PRODUCT, roomId: ROOM.id, name: 'Capacho', quantity: 1, bought: true, unitPrice: 5, links: [], tags: [ANTIGA] },
+    ] },
+    { ...SECOND_ROOM, name: 'Lavanderia', products: [
+      { ...PRODUCT, id: '44444444-4444-4444-8444-444444447777', roomId: SECOND_ROOM.id,
+        name: 'Varal', quantity: 1, unitPrice: 15, category: LUZ, bought: true, links: [], tags: [FRETE, MATERIAL] },
+    ] },
+  ],
+});
 const pick = (name) => fireEvent.change(screen.getByRole('combobox', { name: 'Categoria' }), { target: { value: name } });
+const pickGroup = (value) => fireEvent.change(screen.getByRole('combobox', { name: 'Grupo' }), { target: { value } });
+const pickTag = (value) => fireEvent.change(screen.getByRole('combobox', { name: 'Tag' }), { target: { value } });
 const idOf = (c) => c.id;
 
 test('filters items by category', () => {
@@ -549,7 +566,7 @@ test('combines with status filter and keeps category', () => {
   render(viewOf(categorized()));
   pick(idOf(LUZ));
   fireEvent.click(screen.getByRole('button', { name: /Pendentes/ }));
-  expect(screen.queryByText('Nenhum item desta categoria com esse status.')).not.toBeNull();
+  expect(screen.queryByText('Nenhum item encontrado com esses filtros.')).not.toBeNull();
   fireEvent.click(screen.getByRole('button', { name: /Todos/ }));
   expect(screen.getByRole('combobox', { name: 'Categoria' }).value).toBe(LUZ.id);
 });
@@ -566,10 +583,57 @@ test('falls back to all when category disappears', () => {
   expect(screen.queryByText('Capacho')).not.toBeNull();
 });
 
-test('shows the category under each item name', () => {
+test('shows the group and category under each item name and tags in edit and preview modes', () => {
+  render(viewOf(tagged()));
+  expect(screen.getAllByText('Ambientação · Eletrodomésticos', { selector: '.ro-cat' })).toHaveLength(2);
+  expect(screen.getAllByText('Civil · Luminotécnica', { selector: '.ro-cat' })).toHaveLength(1);
+  expect(screen.getAllByText('Frete', { selector: '.ro-tag' })).toHaveLength(2);
+  expect(screen.getAllByText('Antiga', { selector: '.ro-tag' })).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Ver como perfil' }));
+  expect(screen.getAllByText('Ambientação · Eletrodomésticos', { selector: '.ro-cat' })).toHaveLength(2);
+  expect(screen.getAllByText('Civil · Luminotécnica', { selector: '.ro-cat' })).toHaveLength(1);
+  expect(screen.getAllByText('Material', { selector: '.ro-tag' })).toHaveLength(1);
+});
+
+test('group filter narrows items and categories and resets an incompatible category', () => {
   render(viewOf(categorized()));
-  expect(screen.getAllByText('Eletrodomésticos', { selector: '.ro-cat' })).toHaveLength(2);
-  expect(screen.getAllByText('Luminotécnica', { selector: '.ro-cat' })).toHaveLength(1);
+  expect([...screen.getByRole('combobox', { name: 'Grupo' }).querySelectorAll('option')].map((o) => o.textContent))
+    .toEqual(['Todos os grupos', 'Civil', 'Ambientação']);
+  pick(idOf(LUZ));
+  pickGroup('AMBIENTACAO');
+  expect(screen.getByRole('combobox', { name: 'Categoria' }).value).toBe('');
+  expect([...screen.getByRole('combobox', { name: 'Categoria' }).querySelectorAll('option')].map((o) => o.textContent))
+    .toEqual(['Todas as categorias', 'Eletrodomésticos']);
+  expect(screen.getByText('Batedeira')).toBeTruthy();
+  expect(screen.queryByText('Varal')).toBeNull();
+  pickGroup('CIVIL');
+  expect(screen.getByRole('combobox', { name: 'Categoria' }).value).toBe('');
+  expect(screen.getByText('Varal')).toBeTruthy();
+  expect(screen.queryByText('Batedeira')).toBeNull();
+});
+
+test('tag filter renders only when active tags exist, filters items and shows combined empty message', () => {
+  const { rerender } = render(viewOf(categorized()));
+  expect(screen.queryByRole('combobox', { name: 'Tag' })).toBeNull();
+  rerender(viewOf(tagged()));
+  expect([...screen.getByRole('combobox', { name: 'Tag' }).querySelectorAll('option')].map((o) => o.textContent))
+    .toEqual(['Todas as tags', 'Frete', 'Material']);
+  pickTag(MATERIAL.id);
+  expect(screen.getByText('Varal')).toBeTruthy();
+  expect(screen.queryByText('Batedeira')).toBeNull();
+  pickGroup('AMBIENTACAO');
+  expect(screen.getByText('Nenhum item encontrado com esses filtros.')).toBeTruthy();
+});
+
+test('print selection survives group, category and tag filter changes', () => {
+  const { container } = render(viewOf(tagged()));
+  fireEvent.click(printBox('Capacho'));
+  pickGroup('CIVIL');
+  pick(idOf(LUZ));
+  pickTag(MATERIAL.id);
+  expect(screen.queryByRole('checkbox', { name: 'Imprimir: Capacho' })).toBeNull();
+  expect(screen.getByText('1 item selecionado')).toBeTruthy();
+  expect(sheetItems(container)).toEqual(['Capacho']);
 });
 
 test('client preview filters by category and status, and hides the edit controls', () => {
@@ -581,7 +645,7 @@ test('client preview filters by category and status, and hides the edit controls
   expect(screen.queryByText('Batedeira')).toBeNull();
   expect(screen.queryByRole('heading', { name: 'Cozinha' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: /Pendentes/ }));
-  expect(screen.getByText('Nenhum item desta categoria com esse status.')).toBeTruthy();
+  expect(screen.getByText('Nenhum item encontrado com esses filtros.')).toBeTruthy();
 });
 
 test('client preview status filter hides done items', () => {

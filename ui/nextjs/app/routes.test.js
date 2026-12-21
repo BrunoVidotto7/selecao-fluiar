@@ -23,7 +23,7 @@ import RootError from './error';
 import PrivateError from './(app)/error';
 import PublicListPage from './l/[shareToken]/page';
 import RoomsPage from './(app)/(admin)/listas/[id]/ambientes/page';
-import { CLIENT, CLIENT_ACCESS, LIST, ME, OFFICE, PRODUCT, ROOM, SECOND_PRODUCT, SECOND_ROOM, CATEGORIES } from '@/test-support/fixtures';
+import { CLIENT, CLIENT_ACCESS, LIST, ME, OFFICE, PRODUCT, ROOM, SECOND_PRODUCT, SECOND_ROOM, CATEGORIES, TAGS } from '@/test-support/fixtures';
 
 const { cookieStore, fetchMock, refresh } = vi.hoisted(() => ({
   cookieStore: { get: vi.fn(), set: vi.fn(), delete: vi.fn() }, fetchMock: vi.fn(), refresh: vi.fn(),
@@ -98,7 +98,12 @@ test('room management uses list and room UUIDs from the private DTO', async () =
   expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['http://localhost:8080/api/lists/' + LIST.id]);
 });
 
-const serveList = (list) => async (url) => new Response(JSON.stringify(String(url).endsWith('/api/office/categories') ? CATEGORIES : list));
+const serveList = (list) => async (url) => {
+  const path = String(url);
+  if (path.endsWith('/api/office/categories')) return new Response(JSON.stringify(CATEGORIES));
+  if (path.endsWith('/api/office/tags')) return new Response(JSON.stringify(TAGS));
+  return new Response(JSON.stringify(list));
+};
 
 test('a mismatched nested product URL is not found even when its UUID exists elsewhere', async () => {
   fetchMock.mockImplementation(serveList(LIST));
@@ -110,14 +115,14 @@ test('new and edit product routes read actual list rooms and client identity, ne
   fetchMock.mockImplementation(serveList(LIST));
   const view = render(await NewProductPage({ ...props({ id: LIST.id }), searchParams: Promise.resolve({ ambiente: ROOM.id }) }));
   expect(screen.getByLabelText('Ambiente').value).toBe(ROOM.id);
-  expect(screen.getAllByRole('option').map((option) => option.value)).toEqual(['', ROOM.id, '', ...CATEGORIES.map((category) => category.id), 'UNIT', 'SQUARE_METER']);
+  expect(screen.getAllByRole('option').map((option) => option.value)).toEqual(['', ROOM.id, '', 'CIVIL', 'AMBIENTACAO', '', 'UNIT', 'SQUARE_METER']);
   expect(screen.getByText('Casa nova · Mariana Souza')).toBeTruthy();
   view.rerender(await EditProductPage(props({ id: LIST.id, produtoId: PRODUCT.id })));
   expect(screen.getByLabelText('Nome do produto').value).toBe(PRODUCT.name);
   expect(screen.getByLabelText('Ambiente').value).toBe(ROOM.id);
   expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
-    'http://localhost:8080/api/lists/' + LIST.id, 'http://localhost:8080/api/office/categories',
-    'http://localhost:8080/api/lists/' + LIST.id, 'http://localhost:8080/api/office/categories',
+    'http://localhost:8080/api/lists/' + LIST.id, 'http://localhost:8080/api/office/categories', 'http://localhost:8080/api/office/tags',
+    'http://localhost:8080/api/lists/' + LIST.id, 'http://localhost:8080/api/office/categories', 'http://localhost:8080/api/office/tags',
   ]);
 });
 
