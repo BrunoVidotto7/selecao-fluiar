@@ -17,8 +17,8 @@ permissions:
   contents: read
 
 env:
-  REGISTRY: registry.5-189-167-204.sslip.io
-  IMAGE_PREFIX: registry.5-189-167-204.sslip.io/selecao-fluiar/production
+  REGISTRY: registry.13-140-33-41.sslip.io
+  IMAGE_PREFIX: registry.13-140-33-41.sslip.io/selecao-fluiar/production
 
 jobs:
   build-and-push:
@@ -35,7 +35,7 @@ jobs:
           - app: web
             context: ui/nextjs
             # Next.js inlines NEXT_PUBLIC_* at build time, so the API origin is needed here.
-            build_args: NEXT_PUBLIC_API_URL=https://selecao-fluiar-api.5-189-167-204.sslip.io
+            build_args: NEXT_PUBLIC_API_URL=https://selecao-fluiar-api.13-140-33-41.sslip.io
     steps:
       - uses: actions/checkout@v4.2.2
 
