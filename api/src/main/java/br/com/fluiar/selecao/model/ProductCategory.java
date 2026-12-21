@@ -1,6 +1,9 @@
 package br.com.fluiar.selecao.model;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -25,6 +28,10 @@ public class ProductCategory {
 
     private UUID officeId;
 
+    @Column(name = "category_group", nullable = false)
+    @Enumerated(EnumType.STRING)
+    private CategoryGroup group;
+
     private String name;
 
     private String nameKey;
@@ -40,8 +47,9 @@ public class ProductCategory {
     protected ProductCategory() {
     }
 
-    public ProductCategory(UUID officeId, String name) {
+    public ProductCategory(UUID officeId, CategoryGroup group, String name) {
         this.officeId = officeId;
+        this.group = group;
         this.name = name;
         this.nameKey = keyOf(name);
     }
@@ -58,6 +66,10 @@ public class ProductCategory {
 
     public UUID getOfficeId() {
         return officeId;
+    }
+
+    public CategoryGroup getGroup() {
+        return group;
     }
 
     public String getName() {
