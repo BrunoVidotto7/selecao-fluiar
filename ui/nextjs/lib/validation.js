@@ -7,11 +7,18 @@ import { toIsoDate, todayIsoDate } from './format';
 //   when: (values) => boolean }
 export const EMAIL_PASSWORD_REQUIRED = 'Informe a senha atual para trocar o e-mail.';
 export const CATEGORY_REQUIRED = 'Escolha uma categoria.';
+export const CATEGORY_GROUP_REQUIRED = 'Escolha um grupo.';
 export const CATEGORY_NAME_MAX_LENGTH = 60;
 export const CATEGORY_NAME_RULE = {
   required: 'Informe o nome da categoria.',
   maxLength: CATEGORY_NAME_MAX_LENGTH,
   maxLengthMessage: `Use até ${CATEGORY_NAME_MAX_LENGTH} caracteres.`,
+};
+export const TAG_NAME_MAX_LENGTH = 60;
+export const TAG_NAME_RULE = {
+  required: 'Informe o nome da tag.',
+  maxLength: TAG_NAME_MAX_LENGTH,
+  maxLengthMessage: `Use até ${TAG_NAME_MAX_LENGTH} caracteres.`,
 };
 export const QUANTITY_UNIT_INVALID = 'Use um número inteiro de 1 a 999.';
 export const QUANTITY_AREA_INVALID = 'Use um valor de 0,01 a 999,99, com até 2 casas decimais.';

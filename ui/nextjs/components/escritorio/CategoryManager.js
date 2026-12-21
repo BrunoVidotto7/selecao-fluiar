@@ -5,11 +5,10 @@ import Button from '../ui/Button';
 import { TextInput } from '../ui/Fields';
 import useApiForm from '../forms/useApiForm';
 import { useConfirm, useToast } from '../feedback/Feedback';
+import { CATEGORY_GROUPS } from '@/lib/category-groups';
 import { CATEGORY_NAME_RULE } from '@/lib/validation';
 import { createCategory, deleteCategory, renameCategory } from './actions';
 
-// Form keys double as input ids, so each form needs its own (no two inputs may share id="name").
-const NEW_NAME = 'new-category-name';
 const DELETE_FAILED_DETAIL = 'Não conseguimos apagar agora. Tente novamente.';
 
 const countLabel = (count) => (count === 1 ? '1 produto' : `${count} produtos`);
@@ -21,22 +20,23 @@ function deleteText(category) {
     : question;
 }
 
-function AddCategoryForm() {
+function AddCategoryForm({ group, label }) {
   const router = useRouter();
+  const key = `new-category-${group}-name`;
   const f = useApiForm({
-    initial: { [NEW_NAME]: '' },
-    rules: { [NEW_NAME]: CATEGORY_NAME_RULE },
-    fieldMap: { name: NEW_NAME },
-    action: (values) => createCategory({ name: values[NEW_NAME] }),
+    initial: { [key]: '' },
+    rules: { [key]: CATEGORY_NAME_RULE },
+    fieldMap: { name: key },
+    action: (values) => createCategory({ group, name: values[key] }),
     onSuccess: (data, submitted, { toast }) => {
-      f.setValues((current) => (current[NEW_NAME] === submitted[NEW_NAME] ? { [NEW_NAME]: '' } : current));
+      f.setValues((current) => (current[key] === submitted[key] ? { [key]: '' } : current));
       toast('Categoria adicionada.');
       router.refresh();
     },
   });
   return (
     <form className="form" onSubmit={f.submit} noValidate>
-      <TextInput label="Nova categoria" {...f.field(NEW_NAME)} />
+      <TextInput label={`Nova categoria em ${label}`} {...f.field(key)} />
       <div className="btns"><Button type="submit" busy={f.busy}>{f.busy ? 'Adicionando…' : 'Adicionar'}</Button></div>
     </form>
   );
@@ -112,13 +112,22 @@ export default function CategoryManager({ categories }) {
       <section className="card setsec" aria-labelledby="categories-title">
         <div className="about">
           <h2 className="sec" id="categories-title">Categorias</h2>
-          <p>Organizam os produtos das listas e aparecem como filtro para a equipe.</p>
+          <p>Organizam os produtos das listas em Civil e Ambientação e aparecem como filtro para a equipe.</p>
         </div>
-        <div>
-          <ul className="rows office-rows">
-            {categories.map((category) => <CategoryRow key={category.id} category={category} />)}
-          </ul>
-          <AddCategoryForm />
+        <div className="settings">
+          {CATEGORY_GROUPS.map(({ value, label }) => {
+            const headingId = `category-group-${value}`;
+            const items = categories.filter((category) => category.group === value);
+            return (
+              <section key={value} aria-labelledby={headingId}>
+                <h3 id={headingId}>{label}</h3>
+                <ul className="rows office-rows">
+                  {items.map((category) => <CategoryRow key={category.id} category={category} />)}
+                </ul>
+                <AddCategoryForm group={value} label={label} />
+              </section>
+            );
+          })}
         </div>
       </section>
     </div>
