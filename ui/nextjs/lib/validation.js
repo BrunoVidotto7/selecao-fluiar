@@ -1,7 +1,7 @@
 import { toIsoDate, todayIsoDate } from './format';
 // Field rules: { required: true | 'message', email: true, url: true, minLength: 8,
 //   maxLength: 120, maxLengthMessage: 'custom text', min: 1, max: 999, integer: true, phone: true, password: true, money: true,
-//   quantity: 'UNIT' | 'SQUARE_METER',
+//   quantity: 'UNIT' | 'SQUARE_METER' | 'LUMP_SUM',
 //   zipCode: true, taxDocument: true, cpf: true, birthDate: true,
 //   match: 'otherField', requiredIf: 'otherField',
 //   when: (values) => boolean }

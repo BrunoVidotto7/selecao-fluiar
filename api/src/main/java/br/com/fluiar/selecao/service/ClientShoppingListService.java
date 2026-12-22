@@ -13,12 +13,16 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional(readOnly = true)
 public class ClientShoppingListService {
+
+    private static final Logger log = LoggerFactory.getLogger(ClientShoppingListService.class);
 
     private final Clock clock;
     private final ListActivityService activity;
@@ -55,11 +59,14 @@ public class ClientShoppingListService {
     public ClientProduct setPurchase(UUID officeId, UUID clientId, UUID listId, UUID productId, ProductPurchaseRequest request) {
         ShoppingList list = lockEditableList(officeId, clientId, listId);
         Product product = productInList(officeId, listId, productId);
-        if (product.isBought() != request.bought()) {
+        boolean changed = product.isBought() != request.bought();
+        if (changed) {
             product.recordClientPurchase(list.nextClientChangeRevision(), clock.instant(), request.bought(), list.profileOf(clientId).orElseThrow(ApiException::notFound));
         }
         product.markBought(request.bought());
         activity.recordHumanChange(list);
+        log.info("product.purchase actor=client officeId={} listId={} productId={} clientId={} bought={} changed={}",
+                officeId, listId, productId, clientId, request.bought(), changed);
         return ClientProduct.of(product);
     }
 
@@ -69,7 +76,8 @@ public class ClientShoppingListService {
         Product product = productInList(officeId, listId, productId);
         var note = product.clientNoteOf(clientId).orElse(null);
         String current = note == null ? null : note.getText();
-        if (!Objects.equals(current, request.clientNotes())) {
+        boolean changed = !Objects.equals(current, request.clientNotes());
+        if (changed) {
             if (note == null) {
                 note = noteRepository.save(product.addClientNote(list.profileOf(clientId).orElseThrow(ApiException::notFound)));
             }
@@ -78,6 +86,8 @@ public class ClientShoppingListService {
         activity.recordHumanChange(list);
         // Hibernate fills the note's updatedAt only when the insert or update runs; the response needs it now.
         noteRepository.flush();
+        log.info("product.client_note actor=client officeId={} listId={} productId={} clientId={} cleared={} changed={}",
+                officeId, listId, productId, clientId, request.clientNotes() == null, changed);
         return ClientProduct.of(product);
     }
 
@@ -87,6 +97,7 @@ public class ClientShoppingListService {
         ShoppingList list = lists.findInOfficeForUpdate(listId, officeId).orElseThrow(ApiException::notFound);
         list.roleOf(clientId).orElseThrow(ApiException::notFound);
         activity.record(listId);
+        log.info("list.opened actor=client officeId={} listId={} clientId={}", officeId, listId, clientId);
     }
 
     private ShoppingList lockEditableList(UUID officeId, UUID clientId, UUID listId) {

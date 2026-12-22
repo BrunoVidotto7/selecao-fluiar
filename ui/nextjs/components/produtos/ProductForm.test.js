@@ -880,3 +880,34 @@ test('an existing square meter product opens with its unit and pt-BR quantity', 
   expect(screen.getByLabelText('Unidade').value).toBe('SQUARE_METER');
   expect(screen.getByLabelText('Quantidade').value).toBe('12,5');
 });
+
+test('selecting Verba keeps the integer stepper and saves LUMP_SUM', async () => {
+  mount();
+  fillNew();
+  fireEvent.change(screen.getByLabelText('Unidade'), { target: { value: 'LUMP_SUM' } });
+  expect(screen.getByRole('button', { name: 'Diminuir' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Aumentar' }));
+  expect(screen.getByLabelText('Quantidade').value).toBe('2');
+  await submit();
+  expect(saveProduct.mock.calls[0][2]).toMatchObject({ quantity: 2, unit: 'LUMP_SUM' });
+});
+
+test('switching from square meters with a decimal directly to Verba revalidates, blocks saving and keeps stepper', async () => {
+  mount();
+  fillNew();
+  fireEvent.change(screen.getByLabelText('Unidade'), { target: { value: 'SQUARE_METER' } });
+  fireEvent.change(screen.getByLabelText('Quantidade'), { target: { value: '12,5' } });
+  fireEvent.change(screen.getByLabelText('Unidade'), { target: { value: 'LUMP_SUM' } });
+  expect(screen.getByText(QUANTITY_UNIT_INVALID)).toBeTruthy();
+  await submit();
+  expect(saveProduct).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Aumentar' }));
+  expect(screen.getByLabelText('Quantidade').value).toBe('13');
+});
+
+test('an existing Verba product opens with its unit, quantity and stepper', () => {
+  mount({ product: { ...PRODUCT, unit: 'LUMP_SUM', quantity: 2 } });
+  expect(screen.getByLabelText('Unidade').value).toBe('LUMP_SUM');
+  expect(screen.getByLabelText('Quantidade').value).toBe('2');
+  expect(screen.getByRole('button', { name: 'Aumentar' })).toBeTruthy();
+});

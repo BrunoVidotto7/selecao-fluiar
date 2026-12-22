@@ -5,7 +5,8 @@ import java.math.BigDecimal;
 
 public enum ProductUnit {
     UNIT("1", "999", 0, ErrorMessages.QUANTITY_UNIT_INVALID),
-    SQUARE_METER("0.01", "999.99", 2, ErrorMessages.QUANTITY_AREA_INVALID);
+    SQUARE_METER("0.01", "999.99", 2, ErrorMessages.QUANTITY_AREA_INVALID),
+    LUMP_SUM("1", "999", 0, ErrorMessages.QUANTITY_UNIT_INVALID);
 
     private final BigDecimal min;
     private final BigDecimal max;

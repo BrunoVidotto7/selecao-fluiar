@@ -15,6 +15,8 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class ClientService {
 
+    private static final Logger log = LoggerFactory.getLogger(ClientService.class);
     private static final String BIRTH_DATE_FIELD = "birthDate";
 
     private final ClientRepository clientRepository;
@@ -57,6 +60,7 @@ public class ClientService {
         // Hibernate fills the timestamps only when the insert runs; the response needs them now.
         Client client = clientRepository.saveAndFlush(new Client(officeId, request.name(), request.email(),
                 request.phone(), request.birthDate(), request.cpf()));
+        log.info("client result=created officeId={} clientId={}", officeId, client.getId());
 
         return ClientResponse.of(client);
     }
@@ -71,6 +75,7 @@ public class ClientService {
         client.update(request.name(), request.email(), request.phone(), request.birthDate(), request.cpf());
         // Hibernate refreshes updatedAt only when the update runs; the response needs the new value.
         clientRepository.flush();
+        log.info("client result=updated officeId={} clientId={}", officeId, client.getId());
 
         return ClientResponse.of(client);
     }
@@ -85,6 +90,7 @@ public class ClientService {
         if (deleted == 0) {
             throw ApiException.notFound();
         }
+        log.info("client result=deleted officeId={} clientId={}", officeId, clientId);
     }
 
     private void requireValidBirthDate(LocalDate birthDate) {

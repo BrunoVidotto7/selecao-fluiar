@@ -75,6 +75,7 @@ public class ShoppingListService {
         ShoppingList list = listRepository.saveAndFlush(newList);
 
         activity.record(list.getId());
+        log.info("list result=created officeId={} listId={} clientId={}", officeId, list.getId(), client.getId());
         return ListDetailResponse.of(list);
     }
 
@@ -95,6 +96,7 @@ public class ShoppingListService {
         listRepository.flush();
 
         activity.record(list.getId());
+        log.info("list result=updated officeId={} listId={} clientId={}", officeId, list.getId(), client.getId());
         return ListDetailResponse.of(list);
     }
 
@@ -108,6 +110,7 @@ public class ShoppingListService {
         if (deleted == 0) {
             throw ApiException.notFound();
         }
+        log.info("list result=deleted officeId={} listId={}", officeId, listId);
     }
 
     /** Gives the list a new link; the old link stops working. */
@@ -116,6 +119,7 @@ public class ShoppingListService {
         ShoppingList list = lockList(officeId, listId);
         list.replaceShareToken(SecureTokens.generate());
         activity.record(list.getId());
+        log.info("list result=share_token_rotated officeId={} listId={}", officeId, list.getId());
 
         return new ShareTokenResponse(list.getShareToken());
     }
@@ -124,6 +128,7 @@ public class ShoppingListService {
     public void recordActivity(UUID officeId, UUID listId) {
         lockList(officeId, listId);
         activity.record(listId);
+        log.info("list.opened actor=admin officeId={} listId={}", officeId, listId);
     }
 
     private ShoppingList loadList(UUID officeId, UUID listId) {

@@ -153,6 +153,24 @@ test('a decimal quantity on a unit item shows the unit message and does not save
   expect(props.onQty).not.toHaveBeenCalled();
 });
 
+test('a lump sum item displays vb. and validates integer quantities inline', async () => {
+  const lumpSum = { ...PRODUCT, unit: 'LUMP_SUM', quantity: 2, unitPrice: 500 };
+  const { props } = renderRoom({ products: [lumpSum] });
+  const qty = screen.getByRole('textbox', { name: 'Quantidade' });
+  expect(qty.value).toBe('2');
+  expect(screen.getByText('vb.')).toBeTruthy();
+  expect(screen.getByText(/2 vb\. × R\$\s500,00/)).toBeTruthy();
+  fireEvent.change(qty, { target: { value: '1,5' } });
+  fireEvent.blur(qty);
+  await act(async () => {});
+  expect(screen.getByText(QUANTITY_UNIT_INVALID)).toBeTruthy();
+  expect(props.onQty).not.toHaveBeenCalled();
+  fireEvent.change(qty, { target: { value: '3' } });
+  fireEvent.blur(qty);
+  await act(async () => {});
+  expect(props.onQty).toHaveBeenCalledExactlyOnceWith(PRODUCT.id, 3);
+});
+
 test('print checkboxes report item and room selection without touching purchase', () => {
   const onSelect = vi.fn();
   const onSelectRoom = vi.fn();

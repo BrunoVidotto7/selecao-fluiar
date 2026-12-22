@@ -371,6 +371,68 @@ class ProductControllerTest extends ApiIntegrationTest {
                 .isEqualByComparingTo("0.5");
     }
 
+    @Test
+    void createsAndUpdatesLumpSumProductWithIntegerQuantity() {
+        var paula = createAdmin(PAULA_NAME, PAULA_EMAIL);
+        UUID listId = createList(paula, createClient(paula, SERGIO_NAME), LIST_NAME);
+        UUID kitchenId = createRoom(paula, listId, KITCHEN);
+        var body = withUnit(mixer(kitchenId), 2, "LUMP_SUM");
+        body.put("unitPrice", new BigDecimal("1500.00"));
+
+        var created = requestCreate(paula, listId, body);
+
+        assertThat(created).hasStatus(HttpStatus.CREATED);
+        assertThat(created).bodyJson().extractingPath("$.unit").isEqualTo("LUMP_SUM");
+        assertThat(rawQuantity(created)).isEqualTo("2");
+
+        var list = requestList(paula, listId);
+        assertThat(list).hasStatus(HttpStatus.OK);
+        assertThat(list).bodyJson().extractingPath("$.stats.estimatedTotal").convertTo(BIG_DECIMAL)
+                .isEqualByComparingTo("3000.00");
+
+        UUID productId = UUID.fromString(readJson(created, "$.id"));
+        var switchedToUnit = requestUpdate(paula, productId, withUnit(mixer(kitchenId), 2, "UNIT"));
+        assertThat(switchedToUnit).hasStatus(HttpStatus.OK);
+        assertThat(switchedToUnit).bodyJson().extractingPath("$.unit").isEqualTo("UNIT");
+
+        var backToLumpSum = requestUpdate(paula, productId, withUnit(mixer(kitchenId), 1, "LUMP_SUM"));
+        assertThat(backToLumpSum).hasStatus(HttpStatus.OK);
+        assertThat(backToLumpSum).bodyJson().extractingPath("$.unit").isEqualTo("LUMP_SUM");
+    }
+
+    @Test
+    void rejectsInvalidQuantitiesForLumpSumProduct() {
+        var paula = createAdmin(PAULA_NAME, PAULA_EMAIL);
+        UUID listId = createList(paula, createClient(paula, SERGIO_NAME), LIST_NAME);
+        UUID kitchenId = createRoom(paula, listId, KITCHEN);
+
+        for (Number quantity : List.of(0, 1000, 1.5)) {
+            var result = requestCreate(paula, listId, withUnit(mixer(kitchenId), quantity, "LUMP_SUM"));
+
+            assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+            assertThat(result).bodyJson().extractingPath("$.errors.quantity").isEqualTo(QUANTITY_UNIT_INVALID);
+        }
+    }
+
+    @Test
+    void statusPatchAppliesLumpSumUnit() {
+        var paula = createAdmin(PAULA_NAME, PAULA_EMAIL);
+        UUID listId = createList(paula, createClient(paula, SERGIO_NAME), LIST_NAME);
+        UUID kitchenId = createRoom(paula, listId, KITCHEN);
+        var created = requestCreate(paula, listId, withUnit(mixer(kitchenId), 1, "LUMP_SUM"));
+        assertThat(created).hasStatus(HttpStatus.CREATED);
+        UUID productId = UUID.fromString(readJson(created, "$.id"));
+
+        var invalid = requestStatusChange(paula, productId, Map.of("quantity", 1.5));
+        assertThat(invalid).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(invalid).bodyJson().extractingPath("$.errors.quantity").isEqualTo(QUANTITY_UNIT_INVALID);
+
+        var valid = requestStatusChange(paula, productId, Map.of("quantity", 3));
+        assertThat(valid).hasStatus(HttpStatus.OK);
+        assertThat(valid).bodyJson().extractingPath("$.quantity").convertTo(BIG_DECIMAL)
+                .isEqualByComparingTo("3");
+    }
+
     private Map<String, Object> withUnit(Map<String, Object> base, Number quantity, String unit) {
         var body = new java.util.HashMap<>(base);
         body.put("quantity", quantity);
