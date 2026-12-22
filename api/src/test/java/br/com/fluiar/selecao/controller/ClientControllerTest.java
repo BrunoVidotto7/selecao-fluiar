@@ -363,8 +363,8 @@ class ClientControllerTest extends ApiIntegrationTest {
 
     @Test
     void birthDateGoesFrom1900ToTodayInSaoPaulo() {
+        var paula = createAdmin(PAULA_NAME, PAULA_EMAIL); // Log in first: token expiry uses the real clock.
         doReturn(SAO_PAULO_LATE_EVENING).when(testClock).instant();
-        var paula = createAdmin(PAULA_NAME, PAULA_EMAIL);
 
         assertThat(requestCreate(paula, withPersonalData("2026-11-11", null))).hasStatus(HttpStatus.CREATED);
         assertThat(requestCreate(paula, withPersonalData("1900-01-01", null))).hasStatus(HttpStatus.CREATED);
@@ -377,8 +377,8 @@ class ClientControllerTest extends ApiIntegrationTest {
 
     @Test
     void updateRejectsAFutureBirthDateAndKeepsTheStoredOne() {
+        var paula = createAdmin(PAULA_NAME, PAULA_EMAIL); // Log in first: token expiry uses the real clock.
         doReturn(SAO_PAULO_LATE_EVENING).when(testClock).instant();
-        var paula = createAdmin(PAULA_NAME, PAULA_EMAIL);
         UUID clientId = UUID.fromString(readJson(requestCreate(paula, withPersonalData(BIRTH_DATE, null)), "$.id"));
 
         var result = requestUpdate(paula, clientId, withPersonalData("2026-11-12", null));
