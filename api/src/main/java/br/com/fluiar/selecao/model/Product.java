@@ -45,6 +45,15 @@ public class Product {
     /** The unit price column only accepts values from zero up. */
     public static final String MIN_UNIT_PRICE = "0.00";
 
+    public static boolean acceptsName(String name) {
+        return name != null && !name.isBlank() && name.length() <= NAME_MAX_LENGTH;
+    }
+
+    public static boolean acceptsUnitPrice(BigDecimal price) {
+        return price != null && price.signum() >= 0 && price.scale() <= PRICE_FRACTION_DIGITS
+                && price.precision() - price.scale() <= PRICE_INTEGER_DIGITS;
+    }
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;

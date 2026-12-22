@@ -32,17 +32,15 @@ public class ProductSyncService {
         if (product==null || !product.getRoom().getList().getId().equals(claim.listId())) return SyncStatus.DISCARDED;
         var now=clock.instant();
         var sync=product.getStoreSync();
-        if (sync==null || !sync.isEnabled() || !Objects.equals(sync.getBindingVersion(),claim.bindingVersion())
-                || !Objects.equals(sync.getLeaseToken(),claim.leaseToken()) || sync.getLeaseExpiresAt()==null
-                || !sync.getLeaseExpiresAt().isAfter(now)) return SyncStatus.DISCARDED;
+        if (sync==null || !sync.holdsLease(claim.bindingVersion(),claim.leaseToken(),now)) return SyncStatus.DISCARDED;
         if (product.isBought() || !activity.active(claim.listId(),now.minus(ProductSyncRepository.ACTIVITY_WINDOW))) {
             sync.finish(SyncStatus.FAILED,now);
             return SyncStatus.DISCARDED;
         }
         boolean identity=preview!=null && Objects.equals(preview.productId(),claim.productIdentity())
                 && Objects.equals(preview.variantId(),claim.variantId()) && Objects.equals(preview.store(),claim.store());
-        String name=identity && validName(preview.name()) ? preview.name() : null;
-        BigDecimal price=identity && validPrice(preview.unitPrice()) ? preview.unitPrice() : null;
+        String name=identity && Product.acceptsName(preview.name()) ? preview.name() : null;
+        BigDecimal price=identity && Product.acceptsUnitPrice(preview.unitPrice()) ? preview.unitPrice() : null;
         boolean imageValid=identity && image!=null;
         boolean changed=(name!=null && !name.equals(product.getName()))
                 || (price!=null && (product.getUnitPrice()==null || price.compareTo(product.getUnitPrice())!=0));
@@ -53,13 +51,5 @@ public class ProductSyncService {
         sync.finish(result,now);
         if (changed) list.touch();
         return result;
-    }
-
-    private static boolean validName(String name) {
-        return name!=null && !name.isBlank() && name.length()<=Product.NAME_MAX_LENGTH;
-    }
-    private static boolean validPrice(BigDecimal price) {
-        return price!=null && price.signum()>=0 && price.scale()<=Product.PRICE_FRACTION_DIGITS
-                && price.precision()-price.scale()<=Product.PRICE_INTEGER_DIGITS;
     }
 }

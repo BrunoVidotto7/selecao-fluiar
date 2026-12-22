@@ -104,6 +104,16 @@ public class ShoppingList {
         return rooms;
     }
 
+    /** Every product of the list, in room order. */
+    public List<Product> products() {
+        return rooms.stream().flatMap(room -> room.getProducts().stream()).toList();
+    }
+
+    /** A list without products is not completed. */
+    public static boolean isCompleted(long totalProducts, long boughtProducts) {
+        return totalProducts > 0 && boughtProducts == totalProducts;
+    }
+
     public List<ListMember> getMembers() {
         return members;
     }

@@ -156,6 +156,10 @@ class ClientChangeControllerTest extends ApiIntegrationTest {
         assertThat(item.at("/authorNames").size()).isZero();
     }
 
+    private long pendingCount(TestSession session) throws Exception {
+        return jsonMapper.readTree(summary(session, "0").getResponse().getContentAsString()).at("/pendingListCount").asLong();
+    }
+
     private MvcTestResult summary(TestSession session, String page) {
         return mvc.get().uri("/api/client-changes?page=" + page).header(HttpHeaders.AUTHORIZATION, bearer(session)).exchange();
     }
@@ -239,8 +243,8 @@ class ClientChangeControllerTest extends ApiIntegrationTest {
             }
             assertThat(second.at("/items/0/listId").asString()).isEqualTo(ids.getLast().toString());
             confirm(ana, "{\"observedRevision\":1}");
-            assertThat(jsonMapper.readTree(summary(ana, "0").getResponse().getContentAsString()).at("/pendingListCount").asLong()).isEqualTo(20);
-            assertThat(jsonMapper.readTree(summary(bea, "0").getResponse().getContentAsString()).at("/pendingListCount").asLong()).isEqualTo(21);
+            assertThat(pendingCount(ana)).isEqualTo(20);
+            assertThat(pendingCount(bea)).isEqualTo(21);
             assertThat(jsonMapper.readTree(summary(ana, "2147483647").getResponse().getContentAsString()).at("/items").size()).isZero();
         } finally {
             org.mockito.Mockito.doCallRealMethod().when(testClock).instant();
@@ -254,7 +258,7 @@ class ClientChangeControllerTest extends ApiIntegrationTest {
             assertThat(summary(ana, value)).hasStatus(HttpStatus.BAD_REQUEST);
         }
         var remote = createAdmin("Remote", "remote@example.com");
-        assertThat(jsonMapper.readTree(summary(remote, "0").getResponse().getContentAsString()).at("/pendingListCount").asLong()).isZero();
+        assertThat(pendingCount(remote)).isZero();
         assertThat(summary(owner, "0")).hasStatus(HttpStatus.FORBIDDEN);
         assertThat(mvc.get().uri("/api/client-changes").exchange()).hasStatus(HttpStatus.UNAUTHORIZED);
     }
@@ -264,7 +268,7 @@ class ClientChangeControllerTest extends ApiIntegrationTest {
         purchase(true);
         confirm(ana, "{\"observedRevision\":1}");
         assertThat(mvc.delete().uri("/api/products/{id}", product).header(HttpHeaders.AUTHORIZATION, bearer(ana)).exchange()).hasStatus(HttpStatus.NO_CONTENT);
-        assertThat(jsonMapper.readTree(summary(bea, "0").getResponse().getContentAsString()).at("/pendingListCount").asLong()).isZero();
+        assertThat(pendingCount(bea)).isZero();
         assertThat(mvc.delete().uri("/api/clients/{id}", client).header(HttpHeaders.AUTHORIZATION, bearer(ana)).exchange()).hasStatus(HttpStatus.NO_CONTENT);
         assertThat(jdbc.queryForObject("select count(*) from list_client_change_reads", Long.class)).isZero();
     }
@@ -282,13 +286,13 @@ class ClientChangeControllerTest extends ApiIntegrationTest {
         confirm(ana, "{\"observedRevision\":1}");
         var newcomer = createAdminInOffice(ana, "Nova", "new@example.com");
         assertThat(detail(newcomer)).bodyJson().extractingPath("$.clientChanges.products").asArray().hasSize(1);
-        assertThat(jsonMapper.readTree(summary(ana, "0").getResponse().getContentAsString()).at("/pendingListCount").asLong()).isEqualTo(1);
-        assertThat(jsonMapper.readTree(summary(newcomer, "0").getResponse().getContentAsString()).at("/pendingListCount").asLong()).isEqualTo(2);
+        assertThat(pendingCount(ana)).isEqualTo(1);
+        assertThat(pendingCount(newcomer)).isEqualTo(2);
         assertThat(mvc.post().uri("/api/lists/{id}/client-changes/read", UUID.randomUUID())
                 .header(HttpHeaders.AUTHORIZATION, bearer(ana)).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"observedRevision\":0}").exchange()).hasStatus(HttpStatus.NOT_FOUND);
         assertThat(mvc.delete().uri("/api/rooms/{id}", secondRoom).header(HttpHeaders.AUTHORIZATION, bearer(ana)).exchange()).hasStatus(HttpStatus.NO_CONTENT);
-        assertThat(jsonMapper.readTree(summary(ana, "0").getResponse().getContentAsString()).at("/pendingListCount").asLong()).isZero();
+        assertThat(pendingCount(ana)).isZero();
         assertThat(mvc.delete().uri("/api/lists/{id}", firstList).header(HttpHeaders.AUTHORIZATION, bearer(ana)).exchange()).hasStatus(HttpStatus.NO_CONTENT);
         assertThat(jdbc.queryForObject("select count(*) from list_client_change_reads where list_id=?", Long.class, firstList)).isZero();
     }
@@ -299,7 +303,7 @@ class ClientChangeControllerTest extends ApiIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON).content("{\"bought\":true}").exchange()).hasStatus(HttpStatus.OK);
         assertThat(detail(ana)).bodyJson().extractingPath("$.clientChanges.observedRevision").isEqualTo(0);
         assertThat(detail(ana)).bodyJson().extractingPath("$.clientChanges.products").asArray().isEmpty();
-        assertThat(jsonMapper.readTree(summary(ana, "0").getResponse().getContentAsString()).at("/pendingListCount").asLong()).isZero();
+        assertThat(pendingCount(ana)).isZero();
     }
 
     @Test

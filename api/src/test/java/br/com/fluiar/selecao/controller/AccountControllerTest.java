@@ -9,20 +9,16 @@ import br.com.fluiar.selecao.security.TokenService;
 import br.com.fluiar.selecao.support.ApiIntegrationTest;
 import java.time.Clock;
 import java.time.Duration;
-import java.util.HashMap;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
-import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 class AccountControllerTest extends ApiIntegrationTest {
 
@@ -318,43 +314,4 @@ class AccountControllerTest extends ApiIntegrationTest {
         return new TokenService(jwtEncoder, pastClock, appProperties).issue(user, false).value();
     }
 
-    private MvcTestResult requestMe(String token) {
-        return mvc.get().uri("/api/me").header(HttpHeaders.AUTHORIZATION, bearer(token)).exchange();
-    }
-
-    private MvcTestResult requestProfileUpdate(TestSession session, String name, String email) {
-        return mvc.put().uri("/api/me")
-                .header(HttpHeaders.AUTHORIZATION, bearer(session))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(json(Map.of("name", name, "email", email)))
-                .exchange();
-    }
-
-    private MvcTestResult requestProfileUpdate(
-            TestSession session, String name, String email, String currentPassword) {
-        Map<String, String> body = new HashMap<>();
-        body.put("name", name);
-        body.put("email", email);
-        body.put("currentPassword", currentPassword);
-        return mvc.put().uri("/api/me")
-                .header(HttpHeaders.AUTHORIZATION, bearer(session))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(json(body))
-                .exchange();
-    }
-
-    private MvcTestResult requestPasswordChange(TestSession session, String currentPassword, String newPassword) {
-        return mvc.put().uri("/api/me/password")
-                .header(HttpHeaders.AUTHORIZATION, bearer(session))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(json(Map.of("currentPassword", currentPassword, "newPassword", newPassword)))
-                .exchange();
-    }
-
-    private MvcTestResult requestLogIn(String email, String password) {
-        return mvc.post().uri("/api/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(json(Map.of("email", email, "password", password)))
-                .exchange();
-    }
 }

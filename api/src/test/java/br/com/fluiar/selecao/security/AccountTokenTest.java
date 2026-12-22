@@ -35,7 +35,7 @@ class AccountTokenTest {
 
     @BeforeEach
     void setUp() {
-        User admin = new User(OFFICE_ID, "Admin", "admin@example.com", "test-only-hash");
+        User admin = User.admin(OFFICE_ID, "Admin", "admin@example.com", "test-only-hash");
         ReflectionTestUtils.setField(admin, "id", USER_ID);
         when(users.findById(USER_ID)).thenReturn(Optional.of(admin));
     }

@@ -280,10 +280,6 @@ class AuthControllerTest extends ApiIntegrationTest {
                 .exchange();
     }
 
-    private MvcTestResult requestLogIn(String email, String password) {
-        return postLogIn(Map.of("email", email, "password", password));
-    }
-
     private MvcTestResult requestLogIn(String email, String password, boolean rememberMe) {
         return postLogIn(Map.of("email", email, "password", password, "rememberMe", rememberMe));
     }

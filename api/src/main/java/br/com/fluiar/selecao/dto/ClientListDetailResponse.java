@@ -7,7 +7,7 @@ import java.util.UUID;
 public record ClientListDetailResponse(UUID id, UUID clientId, boolean canEdit, String name, String description,
         Instant updatedAt, Stats stats, List<ClientRoom> rooms, Signature signature) {
     public static ClientListDetailResponse of(ShoppingList list, Office office, List<User> admins, UUID clientId) {
-        var products = list.getRooms().stream().flatMap(room -> room.getProducts().stream()).toList();
+        var products = list.products();
         int bought = (int) products.stream().filter(Product::isBought).count();
         var rooms = list.getRooms().stream().map(room -> new ClientRoom(room.getId(), room.getName(), room.getPosition(),
                 room.orderedProducts().stream().map(ClientProduct::of).toList())).toList();

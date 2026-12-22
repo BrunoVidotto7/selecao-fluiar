@@ -2,6 +2,7 @@ package br.com.fluiar.selecao.dto;
 
 import java.util.Locale;
 import java.util.regex.Pattern;
+import tools.jackson.databind.JsonNode;
 
 /** Normalizes user input in the compact constructors of the request records. Every method accepts null. */
 public final class Inputs {
@@ -18,6 +19,14 @@ public final class Inputs {
     private static final Pattern CODE_SEPARATORS = Pattern.compile("[\\s.\\-/]");
 
     private Inputs() {
+    }
+
+    /** The value of a request body that must be an object holding exactly this field. */
+    public static JsonNode onlyField(JsonNode body, String name) {
+        if (body == null || !body.isObject() || body.size() != 1 || !body.has(name)) {
+            throw new IllegalArgumentException("Expected only " + name + ".");
+        }
+        return body.get(name);
     }
 
     public static String email(String value) {

@@ -33,7 +33,6 @@ public class ProductImageService {
 
     private final ListActivityService activity;
 
-    private static final int MAX_IMAGE_BYTES = 5 * 1024 * 1024;
     private static final byte[] JPEG_SIGNATURE = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF};
     private static final byte[] PNG_SIGNATURE = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
 
@@ -61,14 +60,13 @@ public class ProductImageService {
         Product product = productRepository.findInOfficeForUpdate(productId, officeId).orElseThrow(ApiException::notFound);
 
         byte[] data = readBytes(file);
-        if (data.length > MAX_IMAGE_BYTES) {
+        if (data.length > ProductImage.MAX_BYTES) {
             throw ApiException.imageTooLarge();
         }
         String contentType = detectContentType(data).orElseThrow(ApiException::invalidImage);
 
         product.disableStoreSync();
-        imageRepository.deleteByProductId(product.getId());
-        ProductImage image = imageRepository.save(new ProductImage(product.getId(), contentType, data));
+        ProductImage image = imageRepository.replace(product.getId(), contentType, data);
         activity.recordHumanChange(list);
 
         return new ProductImageResponse(ImageUrls.of(image.getId()));

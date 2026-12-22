@@ -1,5 +1,6 @@
 package br.com.fluiar.selecao.dto;
 
+import br.com.fluiar.selecao.model.ShoppingList;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -24,9 +25,8 @@ public record ListSummaryResponse(
         }
     }
 
-    /** A list without products is not completed. */
     @JsonProperty("completed")
     public boolean isCompleted() {
-        return totalProducts > 0 && boughtProducts == totalProducts;
+        return ShoppingList.isCompleted(totalProducts, boughtProducts);
     }
 }

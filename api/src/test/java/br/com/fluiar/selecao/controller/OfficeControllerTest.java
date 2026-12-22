@@ -1,14 +1,8 @@
 package br.com.fluiar.selecao.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 
 import br.com.fluiar.selecao.support.ApiIntegrationTest;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -18,7 +12,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.mail.SimpleMailMessage;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 class OfficeControllerTest extends ApiIntegrationTest {
@@ -31,15 +24,7 @@ class OfficeControllerTest extends ApiIntegrationTest {
     private static final String MARINA_EMAIL = "marina@fluiar.com.br";
     private static final String ANA_NAME = "Ana Souza";
     private static final String ANA_EMAIL = "ana@fluiar.com.br";
-    private static final String ISABELA_NAME = "Isabela Machado";
     private static final String ISABELA_EMAIL = "isabela@fluiar.com.br";
-    private static final String ISABELA_EMAIL_AS_TYPED = " Isabela@Fluiar.com.br ";
-    private static final String INVITATION_LINK_PREFIX = "http://localhost:3000/convite?token=";
-    private static final Duration INVITATION_VALIDITY = Duration.ofDays(7);
-    private static final String LOCK_INVITATIONS = "select id from office_invitations for update";
-
-    private record SentInvitation(String id, String token) {
-    }
 
     @Test
     void getOfficeListsMembers() {
@@ -115,17 +100,4 @@ class OfficeControllerTest extends ApiIntegrationTest {
                 .exchange();
     }
 
-    private MvcTestResult requestInvitations(TestSession session) {
-        return mvc.get().uri("/api/office/invitations").header(HttpHeaders.AUTHORIZATION, bearer(session)).exchange();
-    }
-
-    private MvcTestResult requestRevoke(TestSession session, String invitationId) {
-        return mvc.delete().uri("/api/office/invitations/{id}", invitationId)
-                .header(HttpHeaders.AUTHORIZATION, bearer(session))
-                .exchange();
-    }
-
-    private MvcTestResult requestInspection(String token) {
-        return mvc.get().uri("/api/auth/invitations/{token}", token).exchange();
-    }
 }

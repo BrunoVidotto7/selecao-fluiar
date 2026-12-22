@@ -1,5 +1,6 @@
 package br.com.fluiar.selecao.service;
 
+import org.springframework.transaction.annotation.Isolation;
 import br.com.fluiar.selecao.dto.ClientChangesResponse;
 import br.com.fluiar.selecao.dto.ClientChangePageResponse;
 import br.com.fluiar.selecao.exception.ApiException;
@@ -35,7 +36,7 @@ public class ClientChangeService {
         changes.advanceRead(userId, listId, observedRevision);
     }
 
-    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ClientChangePageResponse list(UUID officeId, UUID userId, int page) {
         return new ClientChangePageResponse(changes.pendingListCount(officeId, userId), page, PAGE_SIZE,
                 changes.summaries(officeId, userId, page, PAGE_SIZE));
@@ -43,7 +44,7 @@ public class ClientChangeService {
 
     public ClientChangesResponse changesFor(ShoppingList list, UUID userId) {
         long seen = changes.seenRevision(userId, list.getId());
-        var products = list.getRooms().stream().flatMap(room -> room.getProducts().stream())
+        var products = list.products().stream()
                 .map(product -> {
                     var latest = product.getClientChanges();
                     var author = latest.getPurchaseAuthor();

@@ -103,8 +103,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleMaxUploadSizeExceededException(
             MaxUploadSizeExceededException exception, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, ErrorMessages.IMAGE_TOO_LARGE);
-        return handleExceptionInternal(exception, problem, headers, status, request);
+        return respond(exception, ErrorMessages.IMAGE_TOO_LARGE, headers, status, request);
     }
 
     /**
@@ -117,16 +116,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         if (exception.getMostSpecificCause() instanceof ApiException fieldError) {
             return handleExceptionInternal(exception, handleApiException(fieldError), headers, fieldError.status(), request);
         }
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, ErrorMessages.INVALID_REQUEST);
-        return handleExceptionInternal(exception, problem, headers, status, request);
+        return respond(exception, ErrorMessages.INVALID_REQUEST, headers, status, request);
     }
 
     /** A path value of the wrong type, such as an id that is not a UUID. */
     @Override
     protected ResponseEntity<Object> handleTypeMismatch(
             TypeMismatchException exception, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, ErrorMessages.INVALID_REQUEST);
-        return handleExceptionInternal(exception, problem, headers, status, request);
+        return respond(exception, ErrorMessages.INVALID_REQUEST, headers, status, request);
     }
 
     /** The only multipart request is the image upload, so a missing part means no image was sent. */
@@ -134,7 +131,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     protected ResponseEntity<Object> handleMissingServletRequestPart(
             MissingServletRequestPartException exception, HttpHeaders headers, HttpStatusCode status,
             WebRequest request) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, ErrorMessages.INVALID_IMAGE);
-        return handleExceptionInternal(exception, problem, headers, status, request);
+        return respond(exception, ErrorMessages.INVALID_IMAGE, headers, status, request);
+    }
+
+    private ResponseEntity<Object> respond(Exception exception, String detail, HttpHeaders headers, HttpStatusCode status,
+            WebRequest request) {
+        return handleExceptionInternal(exception, ProblemDetail.forStatusAndDetail(status, detail), headers, status, request);
     }
 }

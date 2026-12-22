@@ -51,10 +51,6 @@ public class User {
     protected User() {
     }
 
-    public User(UUID officeId, String name, String email, String passwordHash) {
-        this(officeId, null, UserRole.ADMIN, name, email, passwordHash);
-    }
-
     private User(UUID officeId, UUID clientId, UserRole role, String name, String email, String passwordHash) {
         this.officeId = officeId;
         this.clientId = clientId;

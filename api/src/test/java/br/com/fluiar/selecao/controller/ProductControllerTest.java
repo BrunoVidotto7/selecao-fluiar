@@ -65,7 +65,6 @@ class ProductControllerTest extends ApiIntegrationTest {
     private static final String QUANTITY_UNIT_INVALID = ErrorMessages.QUANTITY_UNIT_INVALID;
     private static final String QUANTITY_AREA_INVALID = ErrorMessages.QUANTITY_AREA_INVALID;
     private static final String PRICE_TOO_LOW = "Use um valor a partir de 0.00.";
-    private static final String INVALID_REQUEST = "Revise os dados enviados.";
     private static final Instant OLDER_UPDATE = Instant.parse("2020-01-01T00:00:00Z");
     private static final String STORE_LIST_UPDATED_AT = "update shopping_lists set updated_at = ? where id = ?";
     private static final String LOCK_LISTS = "select id from shopping_lists for update";

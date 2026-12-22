@@ -1,5 +1,6 @@
 package br.com.fluiar.selecao.controller;
 
+import org.springframework.http.HttpStatus;
 import br.com.fluiar.selecao.dto.*;
 import br.com.fluiar.selecao.dto.ClientListDetailResponse.ClientProduct;
 import br.com.fluiar.selecao.security.CurrentClientId;
@@ -13,12 +14,10 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/client/lists")
 public class ClientShoppingListController {
-    private final br.com.fluiar.selecao.service.ListActivityService activity;
 
     private final ClientShoppingListService lists;
 
-    public ClientShoppingListController(ClientShoppingListService lists, br.com.fluiar.selecao.service.ListActivityService activity) {
-        this.activity = activity;
+    public ClientShoppingListController(ClientShoppingListService lists) {
         this.lists = lists;
     }
 
@@ -43,10 +42,10 @@ public class ClientShoppingListController {
             @PathVariable UUID listId, @PathVariable UUID productId, @Valid @RequestBody ProductClientNotesRequest request) {
         return lists.setClientNotes(officeId, clientId, listId, productId, request);
     }
-    @PostMapping("/{listId}/activity")
-    @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
-    public void recordActivity(@CurrentOfficeId UUID officeId, @CurrentClientId UUID clientId, @PathVariable UUID listId) {
-        activity.open(officeId, clientId, listId);
-    }
 
+    @PostMapping("/{listId}/activity")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void recordActivity(@CurrentOfficeId UUID officeId, @CurrentClientId UUID clientId, @PathVariable UUID listId) {
+        lists.recordActivity(officeId, clientId, listId);
+    }
 }

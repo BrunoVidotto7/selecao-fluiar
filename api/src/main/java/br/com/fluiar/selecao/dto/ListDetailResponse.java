@@ -1,7 +1,6 @@
 package br.com.fluiar.selecao.dto;
 
 import br.com.fluiar.selecao.model.Client;
-import br.com.fluiar.selecao.model.Product;
 import br.com.fluiar.selecao.model.ProjectInfo;
 import br.com.fluiar.selecao.model.Room;
 import br.com.fluiar.selecao.model.ShoppingList;
@@ -40,14 +39,12 @@ public record ListDetailResponse(
     public static ListDetailResponse of(ShoppingList list, ClientChangesResponse clientChanges) {
         Client client = list.getClient();
         List<Room> rooms = list.getRooms();
-        List<Product> products = rooms.stream().flatMap(room -> room.getProducts().stream()).toList();
-
         ProjectInfo info = list.getProjectInfo();
         List<ListMemberResponse> members = list.getMembers().stream().map(ListMemberResponse::of)
                 .sorted(Comparator.comparing(ListMemberResponse::clientName)).toList();
 
         return new ListDetailResponse(list.getId(), list.getName(), list.getDescription(), client.getId(),
-                client.getName(), list.getShareToken(), list.getUpdatedAt(), ListStatsResponse.of(products),
+                client.getName(), list.getShareToken(), list.getUpdatedAt(), ListStatsResponse.of(list.products()),
                 rooms.stream().map(RoomResponse::of).toList(), clientChanges, members, info.projectCode(), info.contract(),
                 info.contractorName(), info.contractorDocument(), info.siteZipCode(), info.siteAddress());
     }

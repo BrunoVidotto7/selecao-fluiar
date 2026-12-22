@@ -9,7 +9,9 @@ import br.com.fluiar.selecao.model.Product;
 import br.com.fluiar.selecao.model.ShoppingList;
 import br.com.fluiar.selecao.model.UserRole;
 import br.com.fluiar.selecao.repository.*;
+import java.time.Clock;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class ClientShoppingListService {
 
-    private final java.time.Clock clock;
+    private final Clock clock;
     private final ListActivityService activity;
     private final ShoppingListRepository lists;
     private final ProductRepository products;
@@ -27,7 +29,7 @@ public class ClientShoppingListService {
     private final UserRepository users;
 
     public ClientShoppingListService(ShoppingListRepository lists, ProductRepository products,
-            ProductClientNoteRepository noteRepository, OfficeRepository offices, UserRepository users, ListActivityService activity, java.time.Clock clock) {
+            ProductClientNoteRepository noteRepository, OfficeRepository offices, UserRepository users, ListActivityService activity, Clock clock) {
         this.clock = clock;
         this.activity = activity;
         this.lists = lists;
@@ -67,7 +69,7 @@ public class ClientShoppingListService {
         Product product = productInList(officeId, listId, productId);
         var note = product.clientNoteOf(clientId).orElse(null);
         String current = note == null ? null : note.getText();
-        if (!java.util.Objects.equals(current, request.clientNotes())) {
+        if (!Objects.equals(current, request.clientNotes())) {
             if (note == null) {
                 note = noteRepository.save(product.addClientNote(list.profileOf(clientId).orElseThrow(ApiException::notFound)));
             }
@@ -77,6 +79,14 @@ public class ClientShoppingListService {
         // Hibernate fills the note's updatedAt only when the insert or update runs; the response needs it now.
         noteRepository.flush();
         return ClientProduct.of(product);
+    }
+
+    /** Readers count too: opening a list is activity even without write access. */
+    @Transactional
+    public void recordActivity(UUID officeId, UUID clientId, UUID listId) {
+        ShoppingList list = lists.findInOfficeForUpdate(listId, officeId).orElseThrow(ApiException::notFound);
+        list.roleOf(clientId).orElseThrow(ApiException::notFound);
+        activity.record(listId);
     }
 
     private ShoppingList lockEditableList(UUID officeId, UUID clientId, UUID listId) {

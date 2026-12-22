@@ -2,7 +2,6 @@ package br.com.fluiar.selecao.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import br.com.fluiar.selecao.support.ApiIntegrationTest;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
