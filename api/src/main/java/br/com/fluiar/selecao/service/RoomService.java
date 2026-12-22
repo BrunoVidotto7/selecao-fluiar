@@ -15,6 +15,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class RoomService {
 
+    private static final Logger log = LoggerFactory.getLogger(RoomService.class);
     private final ListActivityService activity;
 
     private static final String NAME_FIELD = "name";
@@ -46,6 +49,7 @@ public class RoomService {
 
         Room room = roomRepository.save(new Room(list, request.name(), roomRepository.findMaxPosition(list) + 1));
         activity.recordHumanChange(list);
+        log.info("room result=created officeId={} listId={} roomId={}", officeId, list.getId(), room.getId());
 
         return RoomResponse.of(room);
     }
@@ -61,6 +65,7 @@ public class RoomService {
 
         room.rename(request.name());
         activity.recordHumanChange(list);
+        log.info("room result=renamed officeId={} listId={} roomId={}", officeId, list.getId(), room.getId());
 
         return RoomResponse.of(room);
     }
@@ -76,6 +81,7 @@ public class RoomService {
         }
 
         activity.recordHumanChange(list);
+        log.info("room result=deleted officeId={} listId={} roomId={}", officeId, list.getId(), roomId);
     }
 
     @Transactional
@@ -89,6 +95,7 @@ public class RoomService {
 
         rooms.forEach(room -> room.moveTo(roomIds.indexOf(room.getId())));
         activity.recordHumanChange(list);
+        log.info("room result=reordered officeId={} listId={} count={}", officeId, list.getId(), rooms.size());
 
         return rooms.stream().sorted(Comparator.comparingInt(Room::getPosition)).map(RoomResponse::of).toList();
     }

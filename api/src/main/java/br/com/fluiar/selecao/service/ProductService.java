@@ -96,6 +96,8 @@ public class ProductService {
             product = productRepository.save(product);
             bindings.apply(product, request, confirmation);
             activity.recordHumanChange(list);
+            log.info("product result=created officeId={} listId={} roomId={} productId={} unit={} bought={}",
+                    officeId, list.getId(), room.getId(), product.getId(), product.getUnit(), product.isBought());
             if (!tags.isEmpty()) {
                 log.info("product.tags result=updated officeId={} productId={} tagCount={}", officeId, product.getId(), tags.size());
             }
@@ -131,6 +133,8 @@ public class ProductService {
                     bought, linksOf(request));
             product.replaceTags(tags);
             activity.recordHumanChange(list);
+            log.info("product result=updated officeId={} listId={} roomId={} productId={} unit={} bought={}",
+                    officeId, list.getId(), room.getId(), product.getId(), product.getUnit(), product.isBought());
             if (!previousTagIds.equals(new HashSet<>(request.tagIds()))) {
                 log.info("product.tags result=updated officeId={} productId={} tagCount={}", officeId, product.getId(), tags.size());
             }
@@ -157,14 +161,25 @@ public class ProductService {
         ShoppingList list = lockListOfProduct(officeId, productId);
         Product product = productRepository.findInOfficeForUpdate(productId, officeId).orElseThrow(ApiException::notFound);
 
+        boolean previousBought = product.isBought();
+        if (request.quantity() != null) {
+            requireValidQuantity(product.getUnit(), request.quantity());
+        }
         if (request.bought() != null) {
             product.markBought(request.bought());
         }
         if (request.quantity() != null) {
-            requireValidQuantity(product.getUnit(), request.quantity());
             product.changeQuantity(request.quantity());
         }
         activity.recordHumanChange(list);
+        if (request.bought() != null) {
+            log.info("product.purchase actor=admin officeId={} listId={} productId={} bought={} changed={}",
+                    officeId, list.getId(), productId, product.isBought(), previousBought != product.isBought());
+        }
+        if (request.quantity() != null) {
+            log.info("product result=quantity_updated officeId={} listId={} productId={}",
+                    officeId, list.getId(), productId);
+        }
 
         return ProductResponse.of(product);
     }
@@ -192,6 +207,7 @@ public class ProductService {
         }
 
         activity.recordHumanChange(list);
+        log.info("product result=deleted officeId={} listId={} productId={}", officeId, list.getId(), productId);
     }
 
     private ShoppingList lockList(UUID officeId, UUID listId) {

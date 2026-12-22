@@ -17,6 +17,8 @@ import java.io.UncheckedIOException;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +33,7 @@ import org.springframework.web.multipart.MultipartFile;
 @Transactional(readOnly = true)
 public class ProductImageService {
 
+    private static final Logger log = LoggerFactory.getLogger(ProductImageService.class);
     private final ListActivityService activity;
 
     private static final byte[] JPEG_SIGNATURE = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF};
@@ -68,6 +71,8 @@ public class ProductImageService {
         product.disableStoreSync();
         ProductImage image = imageRepository.replace(product.getId(), contentType, data);
         activity.recordHumanChange(list);
+        log.info("product.image result=updated officeId={} listId={} productId={} imageId={}",
+                officeId, list.getId(), productId, image.getId());
 
         return new ProductImageResponse(ImageUrls.of(image.getId()));
     }
@@ -80,6 +85,8 @@ public class ProductImageService {
         product.disableStoreSync();
         imageRepository.deleteByProductId(product.getId());
         activity.recordHumanChange(list);
+        log.info("product.image result=deleted officeId={} listId={} productId={}",
+                officeId, list.getId(), productId);
     }
 
     public ImageContent load(UUID userId, UUID imageId) {
