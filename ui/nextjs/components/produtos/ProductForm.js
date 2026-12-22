@@ -4,9 +4,11 @@ import Image from 'next/image';
 import { unstable_rethrow, useRouter } from 'next/navigation';
 import Button, { IconButton } from '../ui/Button';
 import Icon from '../ui/Icon';
-import { Field, Segmented, Select, TextInput, Textarea } from '../ui/Fields';
+import { Field, Segmented, Select, TextInput, Textarea, fieldAria } from '../ui/Fields';
 import { useConfirm, useToast, flash } from '../feedback/Feedback';
 import useApiForm from '../forms/useApiForm';
+import useMounted from '@/lib/use-mounted';
+import { DELETE_FAILED_DETAIL } from '@/lib/messages';
 import { brl, imageSource, parseBRL } from '@/lib/format';
 import { CATEGORY_GROUPS } from '@/lib/category-groups';
 import { CATEGORY_GROUP_REQUIRED, CATEGORY_REQUIRED, PRODUCT_IMAGE_TYPES, validateField, validateProductImage } from '@/lib/validation';
@@ -20,7 +22,6 @@ const MIN_QUANTITY = 1;
 const MAX_QUANTITY = 999;
 const PARTIAL_IMAGE_DETAIL = 'O produto foi salvo, mas a imagem não foi atualizada. Tente novamente.';
 const NOTE_DELETED_DETAIL = 'Observação excluída.';
-const DELETE_FAILED_DETAIL = 'Não conseguimos excluir agora. Tente novamente.';
 const IMAGE_SEARCH_FAILED_DETAIL = 'Não conseguimos buscar imagens nesse link. Tente novamente.';
 const NO_IMAGES_DETAIL = 'Nenhuma imagem encontrada nesse link.';
 const LINK_REQUIRED_DETAIL = 'Cole o link da página do produto.';
@@ -102,13 +103,16 @@ export default function ProductForm({ listId, product, rooms, categories, tags =
   const savedId = useRef(product?.id ?? null);
   const nextLinkId = useRef(product?.links?.length || 1);
   const linksRef = useRef(null);
-  const mounted = useRef(true);
+  const mounted = useMounted();
   const deletingRef = useRef(false);
   const searchingImagesRef = useRef(false);
   const [deleting, setDeleting] = useState(false);
-  const [file, setFile] = useState(null);
+  // Pending photo change: null, { file }, { url } from a store page, or { remove: true }.
+  const [imageChange, setImageChange] = useState(null);
+  const file = imageChange?.file ?? null;
+  const importedImage = imageChange?.url ?? null;
+  const removeImage = Boolean(imageChange?.remove);
   const [previewUrl, setPreviewUrl] = useState(null);
-  const [importedImage, setImportedImage] = useState(null);
   const [imageLink, setImageLink] = useState(product?.storeSync?.sourceUrl || '');
   const [storePreview, setStorePreview] = useState(null);
   const syncablePreview = isSyncablePreview(storePreview);
@@ -119,14 +123,8 @@ export default function ProductForm({ listId, product, rooms, categories, tags =
   const [searchingImages, setSearchingImages] = useState(false);
   const [imageChoiceError, setImageChoiceError] = useState('');
   const [persistedImageUrl, setPersistedImageUrl] = useState(product?.imageUrl ?? null);
-  const [removeImage, setRemoveImage] = useState(false);
   const [partialImageFailure, setPartialImageFailure] = useState(false);
   const [over, setOver] = useState(false);
-
-  useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; };
-  }, []);
 
   useEffect(() => {
     if (!file) { setPreviewUrl(null); return; }
@@ -149,7 +147,7 @@ export default function ProductForm({ listId, product, rooms, categories, tags =
     rules: PRODUCT_RULES,
     validate: (values) => ({
       ...validateProductLinks(values),
-      ...Object.fromEntries([['qtd', validateField('qtd', values, quantityRule(values.unidade))]].filter(([, message]) => message)),
+      qtd: validateField('qtd', values, quantityRule(values.unidade)),
     }),
     fieldMap: productFieldMap,
     action: async (values) => {
@@ -178,9 +176,7 @@ export default function ProductForm({ listId, product, rooms, categories, tags =
       }
       if (mounted.current) {
         if (imageResult) setPersistedImageUrl(file || importedImage ? imageResult.data.imageUrl : null);
-        setFile(null);
-        setImportedImage(null);
-        setRemoveImage(false);
+        setImageChange(null);
         setPartialImageFailure(false);
       }
       return saved;
@@ -205,9 +201,7 @@ export default function ProductForm({ listId, product, rooms, categories, tags =
     if (busy || !selected) return;
     const error = validateProductImage(selected);
     if (error) { toast(error, 'err'); return; }
-    setFile(selected);
-    setImportedImage(null);
-    setRemoveImage(false);
+    setImageChange({ file: selected });
   };
 
   const searchProduct = async () => {
@@ -228,9 +222,7 @@ export default function ProductForm({ listId, product, rooms, categories, tags =
       }
       setVariantId(preview.variantId || '');
       f.setValues((values) => withPurchaseLink({ ...values, nome: preview.name, preco: fmtPrice(preview.unitPrice) }, preview.sourceUrl));
-      setImportedImage(preview.imageUrl);
-      setFile(null);
-      setRemoveImage(false);
+      setImageChange({ url: preview.imageUrl });
     } catch (error) {
       unstable_rethrow(error);
       if (mounted.current) setImageChoiceError('Não conseguimos buscar esse produto. Tente novamente ou cadastre manualmente.');
@@ -251,7 +243,7 @@ export default function ProductForm({ listId, product, rooms, categories, tags =
       title: 'Salvar como produto manual?',
       text: 'Alterar nome, preço ou foto desliga a atualização automática de todo o produto.',
       confirmLabel: 'Salvar como manual',
-      onConfirm: () => { if (mounted.current) f.submit({ preventDefault() {}, currentTarget: form }); },
+      onConfirm: () => { if (mounted.current) f.submitForm(form); },
     });
   };
 
@@ -318,12 +310,15 @@ export default function ProductForm({ listId, product, rooms, categories, tags =
   const linkInput = (link, name) => {
     const id = `link-${link.id}-${name}`;
     return {
-      id, value: link[name], 'aria-invalid': f.errors[id] ? 'true' : 'false',
-      'aria-describedby': f.errors[id] ? `${id}-err` : undefined,
+      id, value: link[name], ...fieldAria(id, f.errors[id]),
       onChange: (event) => updateLink(link.id, name, event.target.value),
     };
   };
   const preco = f.field('preco');
+  const quantityProps = {
+    id: 'qtd', type: 'text', value: f.values.qtd, ...fieldAria('qtd', f.errors.qtd),
+    onChange: (event) => f.setValue('qtd', event.target.value), onBlur: f.field('qtd').onBlur,
+  };
 
   return (
     <form className="card card-pad form" onSubmit={submitProduct} noValidate>
@@ -347,7 +342,7 @@ export default function ProductForm({ listId, product, rooms, categories, tags =
           }} />
         </label>
         {(file || importedImage || (!removeImage && persistedImageUrl)) && <Button variant="text-danger" size="sm" disabled={busy}
-          onClick={() => { setFile(null); setImportedImage(null); setRemoveImage(Boolean(persistedImageUrl)); }}>Remover imagem</Button>}
+          onClick={() => setImageChange(persistedImageUrl ? { remove: true } : null)}>Remover imagem</Button>}
         <TextInput id="image-link" label="Link da página do produto" type="url"
           placeholder="Cole o link da loja para buscar fotos" value={imageLink} disabled={busy}
           onChange={(event) => { setImageLink(event.target.value); setVariantId(''); setStorePreview(null); }} error={imageChoiceError} />
@@ -364,7 +359,7 @@ export default function ProductForm({ listId, product, rooms, categories, tags =
         {imageChoices.length > 0 && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {imageChoices.map((url, index) => <Button key={url} variant="ghost" disabled={busy}
             aria-label={`Usar imagem ${index + 1}`} aria-pressed={importedImage === url}
-            onClick={() => { setImportedImage(url); setFile(null); setRemoveImage(false); }}>
+            onClick={() => setImageChange({ url })}>
             <span className="thumb"><Image src={url} alt={`Imagem ${index + 1} encontrada`} width={84} height={84} unoptimized /></span>
           </Button>)}
         </div>}
@@ -376,15 +371,11 @@ export default function ProductForm({ listId, product, rooms, categories, tags =
           {isUnit ? (
             <div className="stepper">
               <button type="button" onClick={() => setQty((Number.isFinite(qty) ? qty : MIN_QUANTITY) - 1)} aria-label="Diminuir">−</button>
-              <input id="qtd" type="text" inputMode="numeric" value={f.values.qtd}
-                aria-invalid={f.errors.qtd ? 'true' : 'false'} aria-describedby={f.errors.qtd ? 'qtd-err' : undefined}
-                onChange={(event) => f.setValue('qtd', event.target.value)} onBlur={f.field('qtd').onBlur} />
+              <input {...quantityProps} inputMode="numeric" />
               <button type="button" onClick={() => setQty((Number.isFinite(qty) ? qty : MIN_QUANTITY) + 1)} aria-label="Aumentar">+</button>
             </div>
           ) : (
-            <input id="qtd" className="input num" inputMode="decimal" placeholder="0,00" value={f.values.qtd}
-              aria-invalid={f.errors.qtd ? 'true' : 'false'} aria-describedby={f.errors.qtd ? 'qtd-err' : undefined}
-              onChange={(event) => f.setValue('qtd', event.target.value)} onBlur={f.field('qtd').onBlur} />
+            <input {...quantityProps} className="input num" inputMode="decimal" placeholder="0,00" />
           )}
         </Field>
         <Select label="Unidade" options={UNIT_OPTIONS} {...f.field('unidade')}
@@ -400,7 +391,7 @@ export default function ProductForm({ listId, product, rooms, categories, tags =
 
       <Field id="links" as="span" label="Link de compra" error={f.errors.links}>
         <div id="links" ref={linksRef} tabIndex={-1} aria-labelledby="links-l"
-          aria-invalid={f.errors.links ? 'true' : 'false'} aria-describedby={f.errors.links ? 'links-err' : undefined}
+          {...fieldAria('links', f.errors.links)}
           style={{ display: 'grid', gap: 8 }}>
           {links.map((link) => (
             <div className="linkrow" key={link.id}>

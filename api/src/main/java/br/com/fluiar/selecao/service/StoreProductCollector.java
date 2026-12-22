@@ -1,5 +1,6 @@
 package br.com.fluiar.selecao.service;
 
+import br.com.fluiar.selecao.model.ProductImage;
 import br.com.fluiar.selecao.dto.ProductImportPreview;
 import br.com.fluiar.selecao.dto.ProductImportPreview.Resolution;
 import br.com.fluiar.selecao.exception.ApiException;
@@ -18,7 +19,6 @@ import org.springframework.stereotype.Service;
 public class StoreProductCollector {
     private static final Logger log = LoggerFactory.getLogger(StoreProductCollector.class);
     private static final int MAX_PAGE_BYTES = 8 * 1024 * 1024;
-    private static final int MAX_IMAGE_BYTES = 5 * 1024 * 1024;
     private static final long MAX_IMAGE_PIXELS = 20_000_000;
     public record DownloadedImage(byte[] data, String contentType) {}
     private final SafeStoreHttpClient client;
@@ -64,8 +64,7 @@ public class StoreProductCollector {
             if (preview.imageUrl() != null) {
                 try { client.validateImageDestination(preview.imageUrl()); }
                 catch (IOException | IllegalArgumentException exception) {
-                    return new Collected(new ProductImportPreview(preview.sourceUrl(), preview.store(), preview.productId(), preview.variantId(), preview.variants(), preview.name(), preview.unitPrice(), null,
-                            preview.resolution() == Resolution.VARIANT_REQUIRED ? Resolution.VARIANT_REQUIRED : Resolution.UNRESOLVED), "image " + exception.getMessage());
+                    return new Collected(preview.withoutImage(), "image " + exception.getMessage());
                 }
             }
             return new Collected(preview, null);
@@ -81,8 +80,8 @@ public class StoreProductCollector {
 
     public DownloadedImage downloadImage(String url) {
         try {
-            byte[] data = client.get(url, MAX_IMAGE_BYTES).body();
-            if (data.length == 0 || data.length > MAX_IMAGE_BYTES) throw ApiException.invalidImage();
+            byte[] data = client.get(url, ProductImage.MAX_BYTES).body();
+            if (data.length == 0 || data.length > ProductImage.MAX_BYTES) throw ApiException.invalidImage();
             try (var input = ImageIO.createImageInputStream(new ByteArrayInputStream(data))) {
                 var readers = ImageIO.getImageReaders(input);
                 if (!readers.hasNext()) throw ApiException.invalidImage();

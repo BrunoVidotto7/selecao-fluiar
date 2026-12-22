@@ -26,8 +26,6 @@ import tools.jackson.databind.node.ObjectNode;
 public class StoreProductExtractor {
     private static final Pattern SCRIPT = Pattern.compile("<script\\b[^>]*type\\s*=\\s*['\"]application/ld\\+json['\"][^>]*>(.*?)</script\\s*>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
     private static final Pattern CONDITIONAL_PRICE = Pattern.compile("pix|parcela|installment|mensal|cupom|coupon|boleto|strikethrough|listprice|preço anterior|preco anterior", Pattern.CASE_INSENSITIVE);
-    private static final int MAX_PRODUCT_NAME = Product.NAME_MAX_LENGTH;
-    private static final BigDecimal MAX_PRICE = new BigDecimal("9999999999.99");
     private final JsonMapper mapper = JsonMapper.builder().build();
 
     public ProductImportPreview extract(String url, Store store, String requestedVariant, String html) {
@@ -37,7 +35,7 @@ public class StoreProductExtractor {
         }
         JsonNode product = normalizeStoreProduct(matching.getFirst(), store, html);
         String productId = productId(product);
-        String name = withinLimit(text(product, "name"), MAX_PRODUCT_NAME);
+        String name = withinLimit(text(product, "name"), Product.NAME_MAX_LENGTH);
         String image = storeImage(store, imageUrl(product.get("image"), url));
         String variantId = requestedVariant == null ? queryVariant(url) : requestedVariant;
         List<JsonNode> offers = arrayOrObject(product.get("offers"));
@@ -59,7 +57,7 @@ public class StoreProductExtractor {
             offers = arrayOrObject(child.get("offers"));
         }
         BigDecimal price = regularPriceOfVariant(offers, variantId);
-        name = withinLimit(name, MAX_PRODUCT_NAME);
+        name = withinLimit(name, Product.NAME_MAX_LENGTH);
         productId = withinLimit(productId, ProductStoreSync.STORE_PRODUCT_ID_MAX_LENGTH);
         variantId = withinLimit(variantId, ProductStoreSync.VARIANT_ID_MAX_LENGTH);
         Resolution resolution = productId != null && name != null && price != null && image != null ? Resolution.RESOLVED : Resolution.UNRESOLVED;
@@ -121,16 +119,10 @@ public class StoreProductExtractor {
         return !invalidPrice && !prices.isEmpty() && prices.stream().distinct().count() == 1 ? prices.getFirst() : null;
     }
 
-    private static List<JsonNode> arrayOrObject(JsonNode node) {
-        List<JsonNode> target = new ArrayList<>();
-        addArrayOrObject(node, target);
-        return target;
-    }
-
     private JsonNode normalizeStoreProduct(JsonNode original, Store store, String html) {
         ObjectNode product = (ObjectNode) original.deepCopy();
         if (store == Store.MOVECA) {
-            JsonNode data = embeddedJson(html, "ymq_option.product");
+            JsonNode data = embeddedJson(html, "ymq_option.product", "");
             if (data != null && data.has("variants")) {
                 String page = text(original, "url");
                 if (page != null && page.endsWith("/" + text(data, "handle"))) {
@@ -149,7 +141,7 @@ public class StoreProductExtractor {
             }
         }
         if (store == Store.FONTE_DO_SOFA) {
-            JsonNode data = embeddedJson(html, "LS.variants");
+            JsonNode data = embeddedJson(html, "LS.variants", "");
             if (data != null && data.isArray()) {
                 var variants = product.putArray("hasVariant");
                 for (JsonNode variant : data) {
@@ -158,7 +150,7 @@ public class StoreProductExtractor {
                     child.put("sku", text(variant, "id"));
                     child.put("name", text(original, "name"));
                     child.put("image", text(variant, "image_url"));
-                    child.put("variantLabel", String.join(" / ", Objects.requireNonNullElse(text(variant, "option0"), ""), Objects.requireNonNullElse(text(variant, "option1"), ""), Objects.requireNonNullElse(text(variant, "option2"), "")));
+                    child.put("variantLabel", String.join(" / ", textOrEmpty(variant, "option0"), textOrEmpty(variant, "option1"), textOrEmpty(variant, "option2")));
                     ObjectNode offer = child.putObject("offers");
                     offer.put("priceCurrency", text(original.path("offers"), "priceCurrency"));
                     String regular = cents(text(variant, "price_number_raw"));
@@ -167,13 +159,12 @@ public class StoreProductExtractor {
                 }
                 product.remove("offers");
             } else {
-                List<JsonNode> advertised = new ArrayList<>();
-                addArrayOrObject(product.get("offers"), advertised);
+                List<JsonNode> advertised = arrayOrObject(product.get("offers"));
                 if (advertised.stream().noneMatch(offer -> offerVariant(offer) != null)) product.remove("offers");
             }
         }
         if (store == Store.CASAVEE) {
-            JsonNode data = embeddedJson(html, "const dataProduct");
+            JsonNode data = embeddedJson(html, "const dataProduct", "produto:");
             String regular = null;
             if (data != null && Objects.equals(text(original, "sku"), text(data, "codigo"))) {
                 JsonNode card = data.path("valor_cartao");
@@ -195,15 +186,13 @@ public class StoreProductExtractor {
         return new BigDecimal(value).movePointLeft(2).toPlainString();
     }
 
-    private JsonNode embeddedJson(String html, String marker) {
+    /** The object or array assigned to {@code marker}; a non-empty {@code key} skips to that property first. */
+    private JsonNode embeddedJson(String html, String marker, String key) {
         var assignment = Pattern.compile(Pattern.quote(marker) + "\\s*=").matcher(html);
         if (!assignment.find()) return null;
-        int start = assignment.end();
-        if (marker.equals("const dataProduct")) {
-            start = html.indexOf("produto:", start);
-            if (start < 0) return null;
-            start += "produto:".length();
-        }
+        int start = html.indexOf(key, assignment.end());
+        if (start < 0) return null;
+        start += key.length();
         while (start < html.length() && Character.isWhitespace(html.charAt(start))) start++;
         if (start == html.length() || (html.charAt(start) != '[' && html.charAt(start) != '{')) return null;
         int depth = 0;
@@ -245,9 +234,7 @@ public class StoreProductExtractor {
 
     private static boolean matchesPage(JsonNode product, String url) {
         if (samePage(text(product, "url"), url) || samePage(text(product, "@id"), url)) return true;
-        List<JsonNode> offers = new ArrayList<>();
-        addArrayOrObject(product.get("offers"), offers);
-        return offers.stream().anyMatch(offer -> samePage(text(offer, "url"), url));
+        return arrayOrObject(product.get("offers")).stream().anyMatch(offer -> samePage(text(offer, "url"), url));
     }
 
     private static boolean samePage(String candidate, String url) {
@@ -261,8 +248,7 @@ public class StoreProductExtractor {
 
     private static BigDecimal regularPrice(JsonNode offer) {
         if (!"BRL".equals(text(offer, "priceCurrency"))) return null;
-        List<JsonNode> specifications = new ArrayList<>();
-        addArrayOrObject(offer.get("priceSpecification"), specifications);
+        List<JsonNode> specifications = arrayOrObject(offer.get("priceSpecification"));
         List<BigDecimal> prices = new ArrayList<>();
         if (offer.has("price")) {
             BigDecimal price = money(text(offer, "price"));
@@ -283,13 +269,13 @@ public class StoreProductExtractor {
     private static BigDecimal money(String value) {
         if (value == null || !value.matches("[0-9]+(?:\\.[0-9]{1,2})?")) return null;
         try {
-            BigDecimal price = new BigDecimal(value).setScale(2, RoundingMode.UNNECESSARY);
-            return price.signum() >= 0 && price.compareTo(MAX_PRICE) <= 0 ? price : null;
+            BigDecimal price = new BigDecimal(value).setScale(Product.PRICE_FRACTION_DIGITS, RoundingMode.UNNECESSARY);
+            return Product.acceptsUnitPrice(price) ? price : null;
         } catch (ArithmeticException ignored) { return null; }
     }
 
     private static boolean conditional(JsonNode offer) {
-        String description = String.join(" ", Objects.requireNonNullElse(text(offer, "name"), ""), Objects.requireNonNullElse(text(offer, "description"), ""), Objects.requireNonNullElse(text(offer, "priceType"), ""), Objects.requireNonNullElse(text(offer, "paymentMethod"), ""));
+        String description = String.join(" ", textOrEmpty(offer, "name"), textOrEmpty(offer, "description"), textOrEmpty(offer, "priceType"), textOrEmpty(offer, "paymentMethod"));
         return CONDITIONAL_PRICE.matcher(description).find() || offer.has("eligibleTransactionVolume") || offer.has("eligibleQuantity") || offer.has("billingDuration");
     }
 
@@ -328,14 +314,20 @@ public class StoreProductExtractor {
         return type.equals(value.asString());
     }
 
-    private static void addArrayOrObject(JsonNode node, List<JsonNode> target) {
-        if (node == null) return;
+    private static List<JsonNode> arrayOrObject(JsonNode node) {
+        List<JsonNode> target = new ArrayList<>();
+        if (node == null) return target;
         if (node.isArray()) node.forEach(target::add); else if (node.isObject()) target.add(node);
+        return target;
     }
 
     private static String firstText(JsonNode node, String... names) {
         for (String name : names) { String value = text(node, name); if (value != null) return value; }
         return null;
+    }
+
+    private static String textOrEmpty(JsonNode node, String name) {
+        return Objects.requireNonNullElse(text(node, name), "");
     }
 
     private static String text(JsonNode node, String name) {

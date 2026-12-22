@@ -3,9 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 import { unstable_rethrow, useRouter } from 'next/navigation';
 import { validateAll } from '@/lib/validation';
 import { useToast, flash } from '../feedback/Feedback';
+import useMounted from '@/lib/use-mounted';
+import { SAVE_FAILED_DETAIL } from '@/lib/messages';
 
 const VALIDATION_DETAIL = 'Revise os campos destacados.';
-const SAVE_FAILED_DETAIL = 'Não conseguimos salvar agora. Tente novamente.';
 const FORM_FIELD_SELECTOR = 'input[id], select[id], textarea[id]';
 
 function focusFirstError(errors) {
@@ -43,15 +44,10 @@ export default function useApiForm({ initial = {}, rules = {}, validate, action,
   const [busy, setBusy] = useState(false);
   const currentValues = useRef(initial);
   const pending = useRef(false);
-  const mounted = useRef(true);
+  const mounted = useMounted();
   const showToast = useToast();
   const router = useRouter();
   const errors = { ...visibleLocalErrors, ...Object.fromEntries(Object.entries(serverErrors).map(([name, error]) => [name, error.message])) };
-
-  useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; };
-  }, []);
 
   useEffect(() => {
     setServerErrors((previous) => retainUnchangedServerErrors(previous, values));
@@ -97,8 +93,7 @@ export default function useApiForm({ initial = {}, rules = {}, validate, action,
     },
   });
 
-  const submit = async (event) => {
-    event.preventDefault();
+  const submitForm = async (form) => {
     if (pending.current) return;
 
     const submittedValues = currentValues.current;
@@ -112,7 +107,7 @@ export default function useApiForm({ initial = {}, rules = {}, validate, action,
     }
 
     const submittedFieldMap = typeof fieldMap === 'function' ? fieldMap(submittedValues) : fieldMap;
-    const submittedInputs = event.currentTarget?.querySelectorAll(FORM_FIELD_SELECTOR) || [];
+    const submittedInputs = form?.querySelectorAll(FORM_FIELD_SELECTOR) || [];
     const submittedFieldNames = new Set([
       ...Object.keys(submittedValues), ...Object.values(submittedFieldMap), ...Array.from(submittedInputs, (input) => input.id),
     ]);
@@ -143,5 +138,10 @@ export default function useApiForm({ initial = {}, rules = {}, validate, action,
     }
   };
 
-  return { values, setValue, setValues, errors, busy, field, submit };
+  const submit = (event) => {
+    event.preventDefault();
+    return submitForm(event.currentTarget);
+  };
+
+  return { values, setValue, setValues, errors, busy, field, submit, submitForm };
 }

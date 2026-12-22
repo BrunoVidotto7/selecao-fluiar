@@ -4,6 +4,7 @@ import InvitationForm from './InvitationForm';
 import { acceptInvitation } from './actions';
 import { FeedbackProvider } from '../feedback/Feedback';
 import { CLIENT_ME } from '@/test-support/fixtures';
+import { deferred } from '@/test-support/deferred';
 
 const { push, refresh } = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock('next/navigation', async (importOriginal) => {
@@ -22,12 +23,6 @@ const fill = (password = 'password123') => {
 type('Senha', password); type('Confirme a senha', password);
 };
 const submit = () => act(async () => { fireEvent.click(screen.getByRole('button', { name: SUBMIT_LABEL })); });
-function deferred() {
-  let resolve;
-  const promise = new Promise((yes) => { resolve = yes; });
-  return { promise, resolve };
-}
-
 beforeEach(() => {
   vi.clearAllMocks();
   acceptInvitation.mockReset().mockResolvedValue({ ok: true, data: USER });

@@ -70,10 +70,6 @@ public class ProductCategory {
         return id;
     }
 
-    public UUID getOfficeId() {
-        return officeId;
-    }
-
     public CategoryGroup getGroup() {
         return group;
     }

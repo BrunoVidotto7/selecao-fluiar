@@ -5,6 +5,9 @@ import Button from '../ui/Button';
 import { TextInput } from '../ui/Fields';
 import { useConfirm, useToast } from '../feedback/Feedback';
 import useApiForm from '../forms/useApiForm';
+import { plural } from '@/lib/format';
+import { SAVE_FAILED_DETAIL } from '@/lib/messages';
+import useMounted from '@/lib/use-mounted';
 import { createRoom, renameRoom, deleteRoom, reorderRooms } from './actions';
 
 const ROOM_NAME_MAX_LENGTH = 60;
@@ -12,7 +15,6 @@ const ROOM_ORDER_INCOMPLETE = 'Envie todos os ambientes da lista, sem repetir.';
 const HTTP_BAD_REQUEST = 400;
 const HTTP_CONFLICT = 409;
 const PENDING_DETAIL = 'Aguarde a operação em andamento.';
-const WRITE_FAILED_DETAIL = 'Não conseguimos salvar agora. Tente novamente.';
 const moveButtonId = (roomId, direction) => `mover-${roomId}-${direction}`;
 
 function RoomNameForm({ listId, room, write, onSaved, onCancel }) {
@@ -49,7 +51,7 @@ function RoomRow({ listId, room, first, last, write, refresh, onMove, onDelete }
     <li className="card card-pad room-row">
       <div className="room-heading">
         <h2>{room.name}</h2>
-        <span className="meta">{room.products.length} {room.products.length === 1 ? 'produto' : 'produtos'}</span>
+        <span className="meta">{plural(room.products.length, 'produto', 'produtos')}</span>
       </div>
       {editing ? (
         <RoomNameForm room={room} write={write} onCancel={() => setEditing(false)}
@@ -73,14 +75,9 @@ export default function RoomManager({ listId, rooms }) {
   const toast = useToast();
   const confirm = useConfirm();
   const pending = useRef(false);
-  const mounted = useRef(true);
+  const mounted = useMounted();
   const [busy, setBusy] = useState(false);
   const [moved, setMoved] = useState(null);
-
-  useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; };
-  }, []);
 
   // Depois que a nova ordem chega, devolve o foco ao ambiente movido.
   useEffect(() => {
@@ -122,7 +119,7 @@ export default function RoomManager({ listId, rooms }) {
       refresh();
     } catch (error) {
       unstable_rethrow(error);
-      if (mounted.current) toast(WRITE_FAILED_DETAIL, 'err');
+      if (mounted.current) toast(SAVE_FAILED_DETAIL, 'err');
     }
   };
 
@@ -145,7 +142,7 @@ export default function RoomManager({ listId, rooms }) {
           refresh();
         } catch (error) {
           unstable_rethrow(error);
-          if (mounted.current) toast(WRITE_FAILED_DETAIL, 'err');
+          if (mounted.current) toast(SAVE_FAILED_DETAIL, 'err');
         }
       },
     });

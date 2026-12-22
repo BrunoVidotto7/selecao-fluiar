@@ -1,5 +1,6 @@
 package br.com.fluiar.selecao.model;
 
+import java.util.Objects;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import java.time.Instant;
@@ -35,6 +36,11 @@ public class ProductStoreSync {
     public void invalidateAttempt() {
         bindingVersion=UUID.randomUUID(); leaseToken=null; leaseExpiresAt=null;
     }
+    /** Whether the sync claim identified by these values still owns this binding. */
+    public boolean holdsLease(UUID bindingVersion, UUID leaseToken, Instant now) {
+        return enabled && Objects.equals(this.bindingVersion, bindingVersion) && Objects.equals(this.leaseToken, leaseToken)
+                && leaseExpiresAt != null && leaseExpiresAt.isAfter(now);
+    }
     public void finish(SyncStatus status, Instant now) {
         this.status=status.value();
         if (status==SyncStatus.OK) lastSyncedAt=now;
@@ -45,9 +51,6 @@ public class ProductStoreSync {
     public String getProductId() { return storeProductId; }
     public String getVariantId() { return variantId; }
     public boolean isEnabled() { return enabled; }
-    public UUID getBindingVersion() { return bindingVersion; }
-    public UUID getLeaseToken() { return leaseToken; }
-    public Instant getLeaseExpiresAt() { return leaseExpiresAt; }
     public Instant getLastAttemptAt() { return lastAttemptAt; }
     public Instant getLastSyncedAt() { return lastSyncedAt; }
     public String getStatus() { return status; }

@@ -15,8 +15,6 @@ public interface ProductCategoryRepository extends JpaRepository<ProductCategory
     record OrderedSummary(UUID id, CategoryGroup group, String name, int displayOrder, long productCount) {
     }
 
-    Optional<ProductCategory> findByIdAndOfficeId(UUID id, UUID officeId);
-
     Optional<ProductCategory> findByIdAndOfficeIdAndDeletedAtIsNull(UUID id, UUID officeId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

@@ -1,12 +1,8 @@
 import InvitationForm from '@/components/invitation/InvitationForm';
 import Button from '@/components/ui/Button';
-import { ApiError, apiRequest } from '@/lib/api.server';
+import { readLinkInfo, INVALID_LINK_DETAIL } from '@/lib/link-info.server';
 import { isLinkToken } from '@/lib/route-input';
 
-const HTTP_BAD_REQUEST = 400;
-const HTTP_BAD_GATEWAY = 502;
-const INVALID_LINK_DETAIL = 'Este link expirou ou já foi usado. Peça um novo.';
-const INVALID_RESPONSE_DETAIL = 'A API retornou uma resposta inválida.';
 const INVITATION_FIELDS = ['email', 'clientName', 'officeName', 'invitedByName'];
 
 export const metadata = { title: 'Aceitar convite' };
@@ -27,18 +23,7 @@ export default async function Page({ searchParams }) {
   const token = query?.token;
   if (!isLinkToken(token)) return <InvalidInvitation />;
 
-  let invitation;
-  try {
-    invitation = await apiRequest(`/api/auth/invitations/${token}`, { auth: 'public' });
-  } catch (error) {
-    if (error instanceof ApiError && error.status === HTTP_BAD_REQUEST && error.detail === INVALID_LINK_DETAIL) {
-      return <InvalidInvitation />;
-    }
-    throw error;
-  }
-
-  if (INVITATION_FIELDS.some((field) => typeof invitation?.[field] !== 'string' || !invitation[field].trim())) {
-    throw new ApiError(HTTP_BAD_GATEWAY, INVALID_RESPONSE_DETAIL);
-  }
+  const invitation = await readLinkInfo(`/api/auth/invitations/${token}`, INVITATION_FIELDS);
+  if (!invitation) return <InvalidInvitation />;
   return <InvitationForm key={token} token={token} invitation={invitation} />;
 }

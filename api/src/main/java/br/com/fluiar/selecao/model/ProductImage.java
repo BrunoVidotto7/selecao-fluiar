@@ -13,6 +13,8 @@ import org.hibernate.annotations.CreationTimestamp;
 @Table(name = "product_images")
 public class ProductImage {
 
+    public static final int MAX_BYTES = 5 * 1024 * 1024;
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;

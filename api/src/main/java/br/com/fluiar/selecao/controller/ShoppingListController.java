@@ -26,15 +26,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/lists")
 public class ShoppingListController {
-    private final br.com.fluiar.selecao.service.ListActivityService activity;
-
 
     private final ShoppingListService shoppingListService;
     private final ListEmailService listEmailService;
 
-    public ShoppingListController(ShoppingListService shoppingListService, br.com.fluiar.selecao.service.ListActivityService activity,
-            ListEmailService listEmailService) {
-        this.activity = activity;
+    public ShoppingListController(ShoppingListService shoppingListService, ListEmailService listEmailService) {
         this.shoppingListService = shoppingListService;
         this.listEmailService = listEmailService;
     }
@@ -81,9 +77,8 @@ public class ShoppingListController {
     }
 
     @PostMapping("/{id}/activity")
-    @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public void recordActivity(@CurrentOfficeId UUID officeId, @PathVariable UUID id) {
-        activity.open(officeId, null, id);
+        shoppingListService.recordActivity(officeId, id);
     }
-
 }

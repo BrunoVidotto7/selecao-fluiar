@@ -5,6 +5,7 @@ import ShareControls from './ShareControls';
 import { rotateShareToken, sendListByEmail } from './actions';
 import { FeedbackProvider } from '../feedback/Feedback';
 import { LIST } from '@/test-support/fixtures';
+import { deferred } from '@/test-support/deferred';
 
 const { refresh, clipboard } = vi.hoisted(() => ({ refresh: vi.fn(), clipboard: { writeText: vi.fn() } }));
 vi.mock('next/navigation', async (importOriginal) => ({
@@ -13,12 +14,6 @@ vi.mock('next/navigation', async (importOriginal) => ({
 }));
 vi.mock('./actions', () => ({ rotateShareToken: vi.fn(), sendListByEmail: vi.fn() }));
 
-function deferred() {
-  let resolve;
-  let reject;
-  const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
-  return { promise, resolve, reject };
-}
 const HELENA_ID = '33333333-3333-4333-8333-333333333333';
 const PRINCIPAL = { clientId: LIST.clientId, clientName: LIST.clientName };
 const MEMBERS = [{ clientId: HELENA_ID, clientName: 'Helena' }];

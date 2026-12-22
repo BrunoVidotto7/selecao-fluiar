@@ -12,10 +12,10 @@ public record ProductClientNotesRequest(@Size(max = ProductClientNote.TEXT_MAX_L
 
     @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
     public static ProductClientNotesRequest from(JsonNode body) {
-        if (body == null || !body.isObject() || body.size() != 1 || !body.has("clientNotes")
-                || (!body.get("clientNotes").isTextual() && !body.get("clientNotes").isNull())) {
-            throw new IllegalArgumentException("Expected only nullable clientNotes text.");
+        JsonNode notes = Inputs.onlyField(body, "clientNotes");
+        if (!notes.isTextual() && !notes.isNull()) {
+            throw new IllegalArgumentException("Expected nullable clientNotes text.");
         }
-        return new ProductClientNotesRequest(body.get("clientNotes").isNull() ? null : body.get("clientNotes").textValue());
+        return new ProductClientNotesRequest(notes.isNull() ? null : notes.textValue());
     }
 }

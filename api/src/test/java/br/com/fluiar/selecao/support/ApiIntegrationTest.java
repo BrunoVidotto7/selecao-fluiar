@@ -13,6 +13,7 @@ import com.jayway.jsonpath.JsonPath;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -131,10 +132,41 @@ public abstract class ApiIntegrationTest {
                 insert into users (id, office_id, client_id, role, name, email, password_hash, created_at, updated_at)
                 values (?, ?, ?, ?, ?, ?, ?, now(), now())
                 """, UUID.randomUUID(), officeId, clientId, role, name, email, passwordEncoder.encode(DEFAULT_PASSWORD));
-        var result = mvc.post().uri("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-                .content(json(Map.of("email", email, "password", DEFAULT_PASSWORD))).exchange();
+        var result = requestLogIn(email, DEFAULT_PASSWORD);
         assertThat(result).hasStatus(HttpStatus.OK);
         return sessionOf(result);
+    }
+
+    protected MvcTestResult requestLogIn(String email, String password) {
+        return mvc.post().uri("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(Map.of("email", email, "password", password)))
+                .exchange();
+    }
+
+    protected MvcTestResult requestMe(String token) {
+        return mvc.get().uri("/api/me").header(HttpHeaders.AUTHORIZATION, bearer(token)).exchange();
+    }
+
+    protected MvcTestResult requestProfileUpdate(TestSession session, String name, String email) {
+        return putProfile(session, Map.of("name", name, "email", email));
+    }
+
+    protected MvcTestResult requestProfileUpdate(
+            TestSession session, String name, String email, String currentPassword) {
+        Map<String, String> body = new HashMap<>();
+        body.put("name", name);
+        body.put("email", email);
+        body.put("currentPassword", currentPassword);
+        return putProfile(session, body);
+    }
+
+    protected MvcTestResult requestPasswordChange(TestSession session, String currentPassword, String newPassword) {
+        return mvc.put().uri("/api/me/password")
+                .header(HttpHeaders.AUTHORIZATION, bearer(session))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(Map.of("currentPassword", currentPassword, "newPassword", newPassword)))
+                .exchange();
     }
 
     protected MvcTestResult requestClientInvitation(TestSession owner, UUID clientId) {
@@ -339,6 +371,14 @@ public abstract class ApiIntegrationTest {
     protected int storedCredentialsVersion(TestSession session) {
         return jdbc.queryForObject(
                 "select credentials_version from users where id = ?", Integer.class, session.userId());
+    }
+
+    private MvcTestResult putProfile(TestSession session, Map<String, String> body) {
+        return mvc.put().uri("/api/me")
+                .header(HttpHeaders.AUTHORIZATION, bearer(session))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(body))
+                .exchange();
     }
 
     private TestSession sessionOf(MvcTestResult authResponse) {

@@ -4,6 +4,7 @@ import RoomManager from './RoomManager';
 import { FeedbackProvider } from '../feedback/Feedback';
 import { createRoom, renameRoom, deleteRoom, reorderRooms } from './actions';
 import { LIST, ROOM, SECOND_ROOM, PRODUCT, SECOND_PRODUCT } from '@/test-support/fixtures';
+import { deferred } from '@/test-support/deferred';
 
 const { refresh, push } = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
 vi.mock('next/navigation', () => ({
@@ -17,11 +18,6 @@ const rowNames = () => screen.getAllByRole('heading', { level: 2 }).map((heading
 const submitName = async (name, label = 'Adicionar ambiente') => {
   fireEvent.change(screen.getByLabelText('Nome do ambiente'), { target: { value: name } });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: label })); });
-};
-const deferred = () => {
-  let resolve;
-  const promise = new Promise((done) => { resolve = done; });
-  return { promise, resolve };
 };
 const FAILURE = { ok: false, status: 503, detail: 'Tente novamente.', errors: {} };
 const DUPLICATE = 'Já existe um ambiente com esse nome nesta lista.';

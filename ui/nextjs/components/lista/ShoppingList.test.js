@@ -7,6 +7,7 @@ import { FeedbackProvider } from '../feedback/Feedback';
 import { markClientChangesRead } from '../client-changes/actions';
 import { patchProduct, deleteProduct, deleteProductClientNote } from '../produtos/actions';
 import { LIST, OFFICE, PRODUCT, PUBLIC_LIST, ROOM, SECOND_PRODUCT, SECOND_ROOM } from '@/test-support/fixtures';
+import { deferred } from '@/test-support/deferred';
 
 const { refresh, push } = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
 vi.mock('next/navigation', () => ({
@@ -262,12 +263,6 @@ test('two taps remove the last product only after deletion and refreshed server 
   fireEvent.click(screen.getByRole('button', { name: 'Ver como perfil' }));
   expect(screen.getByText(EMPTY)).toBeTruthy();
 });
-
-function deferred() {
-  let resolve;
-  const promise = new Promise((done) => { resolve = done; });
-  return { promise, resolve };
-}
 
 test.each([
   ['purchase', { bought: true }, 'Marcado como comprado'],

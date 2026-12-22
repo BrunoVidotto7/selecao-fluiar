@@ -1,15 +1,17 @@
 'use client';
 // Administrative list with a read-only client preview.
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { unstable_rethrow, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Button from '../ui/Button';
-import { Crumbs, EmptyState } from '../ui/Display';
+import { Crumbs, EmptyState, Title } from '../ui/Display';
 import { Segmented } from '../ui/Fields';
 import { useToast } from '../feedback/Feedback';
-import { brl, splitTitle } from '@/lib/format';
-import { matchesListFilters, useListFilters } from '@/lib/category-filter';
+import { brl, pct, splitTitle } from '@/lib/format';
+import { matchesFilters, useListFilters } from '@/lib/category-filter';
 import ListFilterSelects, { filteredEmptyText } from './ListFilterSelects';
+import { SAVE_FAILED_DETAIL } from '@/lib/messages';
+import useMounted from '@/lib/use-mounted';
 import RoomTable from './RoomTable';
 import ClientView from './ClientView';
 import PrintBar from './PrintBar';
@@ -20,8 +22,6 @@ import { ListNote, ListSignature } from './ListFooter';
 import { patchProduct, deleteProduct, deleteProductClientNote } from '../produtos/actions';
 
 import { useClientChangeVisit } from '../client-changes/useClientChangeVisit';
-
-const WRITE_FAILED_DETAIL = 'Não conseguimos salvar agora. Tente novamente.';
 
 const INTERNAL_LABELS = [
   ['projectCode', 'Código do projeto'], ['contract', 'Contrato'], ['contractorName', 'Contratante'],
@@ -38,22 +38,17 @@ function ShoppingListContent({ list, signature }) {
   const visit = useClientChangeVisit(list.id, list.clientChanges);
   const internalFields = INTERNAL_LABELS.filter(([key]) => list[key]).map(([key, label]) => [label, list[key]]);
   const [mode, setMode] = useState('edit'); // 'edit' | 'view'
-  const [filter, setFilter] = useState('all'); // 'all' | 'pend' | 'done'
+  const [filter, setFilter] = useState('all'); // 'all' | 'pending' | 'done'
   const filters = useListFilters(rooms);
   const print = usePrintSelection(rooms); // Unfiltered rooms: the selection survives filters.
   const toast = useToast();
   const router = useRouter();
-  const mounted = useRef(true);
+  const mounted = useMounted();
   const pending = useRef(new Map());
   const [pendingIds, setPendingIds] = useState(new Set());
   const [t1, t2] = splitTitle(list.name);
   const base = `/listas/${list.id}`;
   const productHref = rooms.length ? `${base}/produtos/novo` : `${base}/ambientes`;
-
-  useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; };
-  }, []);
 
   const mutateProduct = (id, write, message) => {
     if (pending.current.has(id)) return pending.current.get(id);
@@ -72,7 +67,7 @@ function ShoppingListContent({ list, signature }) {
       } catch (error) {
         if (mounted.current) {
           unstable_rethrow(error);
-          toast(WRITE_FAILED_DETAIL, 'err');
+          toast(SAVE_FAILED_DETAIL, 'err');
         }
         throw error;
       } finally {
@@ -86,26 +81,28 @@ function ShoppingListContent({ list, signature }) {
   };
 
   const unfiltered = filter === 'all' && !filters.hasActiveFilter;
-  const visibleRooms = rooms.map((r) => ({ ...r, shown: r.products.filter((it) => (filter === 'all' || (filter === 'done') === it.bought) && matchesListFilters(it, filters)) }))
-    .filter((r) => unfiltered || r.shown.length);
+  // `shown` is the room with only the products that pass the filters.
+  const visibleRooms = rooms
+    .map((room) => ({ room, shown: { ...room, products: room.products.filter((it) => matchesFilters(it, filter, filters)) } }))
+    .filter(({ shown }) => unfiltered || shown.products.length);
 
   return (
     <div className="listdoc">
       <Crumbs items={[{ href: '/perfis', label: 'Perfis' }, { href: `/perfis/${list.clientId}`, label: list.clientName }, { label: list.name }]} />
       <header style={{ paddingTop: 18 }}>
-        <h1>{t1}{t2 && <> <em>{t2}</em></>}</h1>
+        <h1><Title em={t2}>{t1}</Title></h1>
         <p className="client">Perfil · <Link href={`/perfis/${list.clientId}`}><b>{list.clientName}</b></Link></p>
         <div className="meta">Separamos opções para cada item da sua casa. Clique para abrir a loja e veja nossas observações ao lado.</div>
         <div className="modebar">
           <span><b>{mode === 'edit' ? 'Modo edição' : 'Visão do perfil'}</b> · {mode === 'edit' ? 'só quem tem permissão de editar vê esta tela' : 'é assim que seu perfil vê a lista'}</span>
-          <button type="button" className="btn btn-sm" onClick={() => setMode(mode === 'edit' ? 'view' : 'edit')}>{mode === 'edit' ? 'Ver como perfil' : 'Voltar a editar'}</button>
+          <Button size="sm" onClick={() => setMode(mode === 'edit' ? 'view' : 'edit')}>{mode === 'edit' ? 'Ver como perfil' : 'Voltar a editar'}</Button>
         </div>
       </header>
 
       {visit.changesByProduct.size > 0 && <div className="client-change-visit" role="status">
         {visit.readStatus === 'pending' ? 'Marcando alterações como vistas…'
           : visit.readStatus === 'success' ? 'Alterações marcadas como vistas. Os destaques permanecem nesta visita.'
-            : <>Não foi possível marcar as alterações como vistas. <button type="button" className="btn btn-sm" onClick={visit.retry}>Tentar novamente</button></>}
+            : <>Não foi possível marcar as alterações como vistas. <Button size="sm" onClick={visit.retry}>Tentar novamente</Button></>}
       </div>}
 
       {mode === 'edit' && internalFields.length > 0 && (
@@ -123,7 +120,7 @@ function ShoppingListContent({ list, signature }) {
       <div>
         <div className="listbar">
           {stats.totalProducts > 0 && <Segmented label="Mostrar itens" value={filter} onChange={setFilter}
-            options={[{ value: 'all', label: 'Todos', count: stats.totalProducts }, { value: 'pend', label: 'Pendentes', count: stats.pendingProducts }, { value: 'done', label: 'Comprados', count: stats.boughtProducts }]} />}
+            options={[{ value: 'all', label: 'Todos', count: stats.totalProducts }, { value: 'pending', label: 'Pendentes', count: stats.pendingProducts }, { value: 'done', label: 'Comprados', count: stats.boughtProducts }]} />}
           {stats.totalProducts > 0 && <ListFilterSelects filters={filters} />}
           {mode === 'edit' && <div className="btns">
             <Button href={`${base}/editar`} variant="ghost" size="sm" icon="edit">Editar lista</Button>
@@ -135,7 +132,7 @@ function ShoppingListContent({ list, signature }) {
           <div><span className="k">Itens</span><span className="v">{stats.totalProducts}</span></div>
           <div><span className="k">Comprados</span><span className="v">{stats.boughtProducts}</span></div>
           <div><span className="k">Pendentes</span><span className="v">{stats.pendingProducts}</span></div>
-          <div className="bar"><span>Estimado {brl(stats.estimatedTotal)} · faltam {brl(stats.remainingTotal)}</span><span className="progress"><i style={{ width: `${stats.totalProducts ? Math.round((100 * stats.boughtProducts) / stats.totalProducts) : 0}%` }} /></span></div>
+          <div className="bar"><span>Estimado {brl(stats.estimatedTotal)} · faltam {brl(stats.remainingTotal)}</span><span className="progress"><i style={{ width: `${pct(stats.totalProducts, stats.boughtProducts)}%` }} /></span></div>
         </div>}
       </div>
 
@@ -148,14 +145,14 @@ function ShoppingListContent({ list, signature }) {
       ) : !visibleRooms.length ? (
         <p className="filtered-empty">{filteredEmptyText(filters.hasActiveFilter, filter)}</p>
       ) : mode === 'view' ? (
-        <ClientView rooms={visibleRooms.map((r) => ({ ...r, products: r.shown }))} selected={print.selected}
+        <ClientView rooms={visibleRooms.map(({ shown }) => shown)} selected={print.selected}
           onSelect={print.toggle} onSelectRoom={print.toggleRoom} isRoomSelected={print.isRoomSelected} />
       ) : (
-        visibleRooms.map((r) => (
-          <RoomTable key={r.id} room={r} products={r.shown} showAdd={unfiltered} listBase={base}
+        visibleRooms.map(({ room, shown }) => (
+          <RoomTable key={room.id} room={room} products={shown.products} showAdd={unfiltered} listBase={base}
             pendingIds={pendingIds} selected={print.selected} onSelect={print.toggle}
-            onSelectRoom={() => print.toggleRoom({ ...r, products: r.shown })}
-            roomSelected={print.isRoomSelected({ ...r, products: r.shown })} changesByProduct={visit.changesByProduct}
+            onSelectRoom={() => print.toggleRoom(shown)}
+            roomSelected={print.isRoomSelected(shown)} changesByProduct={visit.changesByProduct}
             onToggle={(id, bought) => mutateProduct(id, () => patchProduct(list.id, id, { bought }),
               bought ? 'Marcado como comprado' : 'Voltou para pendentes')}
             onDeleteNote={(id, clientId) => mutateProduct(id, () => deleteProductClientNote(list.id, id, clientId), 'Observação excluída.')}

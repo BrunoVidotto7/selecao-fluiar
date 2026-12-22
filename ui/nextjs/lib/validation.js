@@ -23,9 +23,9 @@ export const TAG_NAME_RULE = {
 export const QUANTITY_UNIT_INVALID = 'Use um número inteiro de 1 a 999.';
 export const QUANTITY_AREA_INVALID = 'Use um valor de 0,01 a 999,99, com até 2 casas decimais.';
 export const PRODUCT_IMAGE_TYPES = ['image/jpeg', 'image/png'];
-const MAX_PRODUCT_IMAGE_BYTES = 5 * 1024 * 1024;
+export const MAX_PRODUCT_IMAGE_BYTES = 5 * 1024 * 1024;
 const INVALID_IMAGE_MESSAGE = 'Escolha um arquivo de imagem (JPG ou PNG).';
-const IMAGE_TOO_LARGE_MESSAGE = 'A imagem deve ter até 5 MB.';
+export const IMAGE_TOO_LARGE_MESSAGE = 'A imagem deve ter até 5 MB.';
 
 export const LIST_CODE_MAX_LENGTH = 40;
 export const LIST_CONTRACT_MAX_LENGTH = 120;

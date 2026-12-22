@@ -19,7 +19,6 @@ class AttemptLimiterTest {
     private static final Duration FILL_TIME = Duration.ofMinutes(5);
     private static final Duration DURING_WINDOWS = Duration.ofMinutes(15);
     private static final Duration AFTER_WINDOWS_END = Duration.ofMinutes(21);
-    private static final Duration CLEANUP_INTERVAL = Duration.ofMinutes(1);
     private static final int MAX_ATTEMPTS = 5;
     private static final int MAX_TRACKED_KEYS = 100_000 / Action.values().length;
     private static final String EMAIL = "paula@fluiar.com.br";

@@ -88,3 +88,7 @@ export function useListFilters(rooms) {
     hasActiveFilter: Boolean(group || categoryId || tagId),
   };
 }
+
+/** status is 'all', 'pending' or 'done'; filters is the object matchesListFilters takes. */
+export const matchesFilters = (product, status, filters) => (status === 'all' || (status === 'done') === product.bought)
+  && matchesListFilters(product, filters);

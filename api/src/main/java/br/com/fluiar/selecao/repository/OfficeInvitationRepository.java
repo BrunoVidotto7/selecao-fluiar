@@ -2,7 +2,6 @@ package br.com.fluiar.selecao.repository;
 
 import br.com.fluiar.selecao.model.OfficeInvitation;
 import jakarta.persistence.LockModeType;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;

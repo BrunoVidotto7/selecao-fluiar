@@ -203,34 +203,26 @@ public class SafeStoreHttpClient {
                 try { size = Long.parseLong(chunk, 16); } catch (NumberFormatException exception) { throw new IOException("Invalid chunk"); }
                 if (size < 0 || size > maxBytes - body.size()) throw new IOException("Body too large");
                 if (size == 0) { while (!line(input, headerBudget).isEmpty()) {} break; }
-                copy(input, body, (int) size, maxBytes);
+                copy(input, body, (int) size);
                 if (!line(input, headerBudget).isEmpty()) throw new IOException("Invalid chunk");
             }
         } else if (headers.containsKey("content-length")) {
             long length;
             try { length = Long.parseLong(headers.get("content-length")); } catch (NumberFormatException exception) { throw new IOException("Invalid length"); }
             if (length < 0 || length > maxBytes) throw new IOException("Body too large");
-            copy(input, body, (int) length, maxBytes);
+            copy(input, body, (int) length);
         } else {
-            byte[] buffer = new byte[8192];
-            int count;
-            while ((count = input.read(buffer)) != -1) {
-                if (body.size() + count > maxBytes) throw new IOException("Body too large");
-                body.write(buffer, 0, count);
-            }
+            byte[] rest = input.readNBytes(maxBytes + 1);
+            if (rest.length > maxBytes) throw new IOException("Body too large");
+            body.writeBytes(rest);
         }
         return new Response(status, Map.copyOf(headers), body.toByteArray());
     }
 
-    private static void copy(InputStream input, ByteArrayOutputStream output, int length, int maxBytes) throws IOException {
-        byte[] buffer = new byte[Math.min(8192, Math.max(1, length))];
-        while (length > 0) {
-            int count = input.read(buffer, 0, Math.min(buffer.length, length));
-            if (count < 0) throw new IOException("Truncated response");
-            if (output.size() + count > maxBytes) throw new IOException("Body too large");
-            output.write(buffer, 0, count);
-            length -= count;
-        }
+    private static void copy(InputStream input, ByteArrayOutputStream output, int length) throws IOException {
+        byte[] bytes = input.readNBytes(length);
+        if (bytes.length < length) throw new IOException("Truncated response");
+        output.writeBytes(bytes);
     }
 
     private static String line(InputStream input, int[] budget) throws IOException {

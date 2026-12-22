@@ -28,7 +28,7 @@ class DatabaseErrorLoggingTest extends ApiIntegrationTest {
     @ExtendWith(OutputCaptureExtension.class)
     void duplicateEmailErrorIsLoggedWithoutTheEmail(CapturedOutput output) {
         var paula = createAdmin(PAULA_NAME, PAULA_EMAIL);
-        User sameEmail = new User(paula.officeId(), PAULA_NAME, PAULA_EMAIL, PASSWORD_HASH);
+        User sameEmail = User.admin(paula.officeId(), PAULA_NAME, PAULA_EMAIL, PASSWORD_HASH);
 
         assertThatThrownBy(() -> userRepository.saveAndFlush(sameEmail))
                 .isInstanceOf(DataIntegrityViolationException.class);

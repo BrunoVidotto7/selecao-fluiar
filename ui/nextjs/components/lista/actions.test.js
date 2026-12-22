@@ -96,3 +96,10 @@ test.each([
   });
   expect(fetchMock).not.toHaveBeenCalled();
 });
+
+test('an oversized profile selection is rejected like any other invalid input', async () => {
+  expect(await sendListByEmail(LIST.id, Array(500_000).fill('x'))).toEqual({
+    ok: false, status: 400, detail: 'Revise os dados enviados.', errors: {},
+  });
+  expect(fetchMock).not.toHaveBeenCalled();
+});

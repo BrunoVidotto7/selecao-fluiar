@@ -217,10 +217,4 @@ class InvitationAcceptanceTest extends ApiIntegrationTest {
         return mvc.get().uri("/api/clients/{clientId}/access", clientId).header(HttpHeaders.AUTHORIZATION, bearer(session)).exchange();
     }
 
-    private MvcTestResult requestLogIn(String email, String password) {
-        return mvc.post().uri("/api/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(json(Map.of("email", email, "password", password)))
-                .exchange();
-    }
 }

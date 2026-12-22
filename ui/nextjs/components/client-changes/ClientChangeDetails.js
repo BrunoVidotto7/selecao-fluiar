@@ -1,7 +1,6 @@
-const CHANGE_DATE = new Intl.DateTimeFormat('pt-BR', {
-  timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short',
-});
-const when = (changedAt) => <time dateTime={changedAt}>{CHANGE_DATE.format(new Date(changedAt))}</time>;
+import { formatDateTime } from '@/lib/format';
+
+const when = (changedAt) => <time dateTime={changedAt}>{formatDateTime(changedAt)}</time>;
 
 export default function ClientChangeDetails({ change, product }) {
   const authors = [...new Set([change.purchase, ...(change.notes ?? [])].filter(Boolean).map((item) => item.clientName))];

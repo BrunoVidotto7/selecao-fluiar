@@ -1,5 +1,6 @@
 package br.com.fluiar.selecao.service;
 
+import org.springframework.transaction.annotation.Isolation;
 import br.com.fluiar.selecao.dto.ListDetailResponse;
 import br.com.fluiar.selecao.dto.ListMemberRequest;
 import br.com.fluiar.selecao.dto.ListSummaryResponse;
@@ -56,7 +57,7 @@ public class ShoppingListService {
         return listRepository.findSummaries(officeId);
     }
 
-    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ListDetailResponse get(UUID officeId, UUID userId, UUID listId) {
         ShoppingList list = loadList(officeId, listId);
         return ListDetailResponse.of(list, changes.changesFor(list, userId));
@@ -117,6 +118,12 @@ public class ShoppingListService {
         activity.record(list.getId());
 
         return new ShareTokenResponse(list.getShareToken());
+    }
+
+    @Transactional
+    public void recordActivity(UUID officeId, UUID listId) {
+        lockList(officeId, listId);
+        activity.record(listId);
     }
 
     private ShoppingList loadList(UUID officeId, UUID listId) {

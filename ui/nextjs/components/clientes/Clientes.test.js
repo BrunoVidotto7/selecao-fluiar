@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { FeedbackProvider } from '../feedback/Feedback';
 import { ClientDetail, ClientForm, ClientsTable, useDeleteClient } from './Clientes';
 import { CLIENT, DASHBOARD, ME } from '@/test-support/fixtures';
+import { deferred } from '@/test-support/deferred';
 
 const { push, refresh, saveClient, deleteClient, deleteList, pathname } = vi.hoisted(() => ({
   push: vi.fn(), refresh: vi.fn(), saveClient: vi.fn(), deleteClient: vi.fn(), deleteList: vi.fn(),
@@ -22,7 +23,6 @@ const CLIENTS = [
 const SUCCESS = { ok: true, data: undefined };
 const FAILURE = { ok: false, status: 503, detail: 'Tente novamente.', errors: {} };
 const wrapper = (children) => <FeedbackProvider>{children}</FeedbackProvider>;
-const deferred = () => { let resolve; const promise = new Promise((r) => { resolve = r; }); return { promise, resolve }; };
 const fill = () => {
   fireEvent.change(screen.getByLabelText('Nome completo'), { target: { value: 'Ana Lima' } });
   fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: ME.email } });

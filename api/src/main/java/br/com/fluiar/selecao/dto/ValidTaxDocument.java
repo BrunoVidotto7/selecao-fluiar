@@ -31,7 +31,8 @@ public @interface ValidTaxDocument {
         private static final int CNPJ_LENGTH = 14;
         private static final int CHECK_DIGITS = 2;
         private static final int MODULUS = 11;
-        private static final int CNPJ_MIN_WEIGHT = 2;
+        private static final int MIN_WEIGHT = 2;
+        private static final int CPF_MAX_WEIGHT = 11;
         private static final int CNPJ_MAX_WEIGHT = 9;
         private static final int ASCII_ZERO = '0';
 
@@ -48,14 +49,14 @@ public @interface ValidTaxDocument {
                 return isValidCpf(compact);
             }
             if (compact.length() == CNPJ_LENGTH) {
-                return hasValidCnpjShape(compact) && hasValidCnpjDigits(compact);
+                return hasValidCnpjShape(compact) && hasValidCheckDigits(compact, CNPJ_MAX_WEIGHT);
             }
             return false;
         }
 
         public static boolean isValidCpf(String compact) {
             return compact != null && compact.length() == CPF_LENGTH && !allCharactersEqual(compact)
-                    && compact.chars().allMatch(Validator::isDigit) && hasValidCpfDigits(compact);
+                    && compact.chars().allMatch(Validator::isDigit) && hasValidCheckDigits(compact, CPF_MAX_WEIGHT);
         }
 
         private static boolean allCharactersEqual(String value) {
@@ -70,40 +71,24 @@ public @interface ValidTaxDocument {
             return isDigit(character) || (character >= 'A' && character <= 'Z');
         }
 
-        private static boolean hasValidCpfDigits(String cpf) {
-            int firstDigitIndex = CPF_LENGTH - CHECK_DIGITS;
-            return checkDigit(cpf, firstDigitIndex) == valueOf(cpf.charAt(firstDigitIndex))
-                    && checkDigit(cpf, firstDigitIndex + 1) == valueOf(cpf.charAt(firstDigitIndex + 1));
-        }
-
-        /** The weights go from {@code count + 1} down to 2, from the left. */
-        private static int checkDigit(String cpf, int count) {
-            int sum = 0;
-            for (int i = 0; i < count; i++) {
-                sum += valueOf(cpf.charAt(i)) * (count + 1 - i);
-            }
-            return remainderToDigit(sum);
-        }
-
         private static boolean hasValidCnpjShape(String cnpj) {
             int baseLength = CNPJ_LENGTH - CHECK_DIGITS;
             return cnpj.substring(0, baseLength).chars().allMatch(Validator::isDigitOrCapitalLetter)
                     && cnpj.substring(baseLength).chars().allMatch(Validator::isDigit);
         }
 
-        private static boolean hasValidCnpjDigits(String cnpj) {
-            int firstDigitIndex = CNPJ_LENGTH - CHECK_DIGITS;
-            return cnpjCheckDigit(cnpj, firstDigitIndex) == valueOf(cnpj.charAt(firstDigitIndex))
-                    && cnpjCheckDigit(cnpj, firstDigitIndex + 1) == valueOf(cnpj.charAt(firstDigitIndex + 1));
+        /** The last two characters are check digits of everything before each of them. */
+        private static boolean hasValidCheckDigits(String value, int maxWeight) {
+            int firstDigitIndex = value.length() - CHECK_DIGITS;
+            return checkDigit(value, firstDigitIndex, maxWeight) == valueOf(value.charAt(firstDigitIndex))
+                    && checkDigit(value, firstDigitIndex + 1, maxWeight) == valueOf(value.charAt(firstDigitIndex + 1));
         }
 
-        /** The weights go from 2 to 9 and repeat, starting at the last of the first {@code count} characters. */
-        private static int cnpjCheckDigit(String cnpj, int count) {
-            int weightCount = CNPJ_MAX_WEIGHT - CNPJ_MIN_WEIGHT + 1;
+        /** The weights go from 2 up to {@code maxWeight} and repeat, starting at the last of the first {@code count} characters. */
+        private static int checkDigit(String value, int count, int maxWeight) {
             int sum = 0;
             for (int i = 0; i < count; i++) {
-                int weight = CNPJ_MIN_WEIGHT + (count - 1 - i) % weightCount;
-                sum += valueOf(cnpj.charAt(i)) * weight;
+                sum += valueOf(value.charAt(i)) * (MIN_WEIGHT + (count - 1 - i) % (maxWeight - MIN_WEIGHT + 1));
             }
             return remainderToDigit(sum);
         }

@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import SettingsForm from './SettingsForm';
 import { FeedbackProvider } from '../feedback/Feedback';
 import { ME } from '@/test-support/fixtures';
+import { deferred } from '@/test-support/deferred';
 
 const { updateProfile, changePassword, refresh } = vi.hoisted(() => ({
   updateProfile: vi.fn(), changePassword: vi.fn(), refresh: vi.fn(),
@@ -34,12 +35,6 @@ const fillPassword = (password = 'newPassword123') => {
   type('Nova senha', password);
   type('Confirme a nova senha', password);
 };
-const deferred = () => {
-  let resolve;
-  const promise = new Promise((release) => { resolve = release; });
-  return { promise, resolve };
-};
-
 beforeEach(() => {
   vi.clearAllMocks();
   updateProfile.mockReset().mockResolvedValue({ ok: true, data: SAVED_USER });

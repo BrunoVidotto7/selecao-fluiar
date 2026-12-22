@@ -1,17 +1,8 @@
 'use server';
 import { revalidatePath } from 'next/cache';
-import { actionResult, ApiError, apiRequest, authenticatedUser, authenticatedSession } from '@/lib/api.server';
+import { actionResult, apiRequest, authenticatedUser, authenticatedSession } from '@/lib/api.server';
 import { setSession } from '@/lib/session.server';
-
-const HTTP_BAD_REQUEST = 400;
-const INVALID_INPUT_DETAIL = 'Revise os dados enviados.';
-
-function requireStringFields(input, fields) {
-  if (!input || typeof input !== 'object' || Array.isArray(input)
-      || fields.some((field) => typeof input[field] !== 'string')) {
-    throw new ApiError(HTTP_BAD_REQUEST, INVALID_INPUT_DETAIL);
-  }
-}
+import { invalidInput, requireStringFields } from '@/lib/action-input.server';
 
 /**
  * @param {{ name: string, email: string, currentPassword?: string }} input
@@ -21,7 +12,7 @@ export async function updateProfile(input) {
   return actionResult(async () => {
     requireStringFields(input, ['name', 'email']);
     if (input.currentPassword !== undefined && typeof input.currentPassword !== 'string') {
-      throw new ApiError(HTTP_BAD_REQUEST, INVALID_INPUT_DETAIL);
+      throw invalidInput();
     }
 
     const { name, email, currentPassword } = input;

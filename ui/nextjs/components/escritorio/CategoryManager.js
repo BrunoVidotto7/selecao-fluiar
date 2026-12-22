@@ -7,11 +7,12 @@ import useApiForm from '../forms/useApiForm';
 import { useConfirm, useToast } from '../feedback/Feedback';
 import { CATEGORY_GROUPS } from '@/lib/category-groups';
 import { CATEGORY_NAME_RULE } from '@/lib/validation';
+import { plural } from '@/lib/format';
 import { createCategory, deleteCategory, renameCategory } from './actions';
 
 const DELETE_FAILED_DETAIL = 'Não conseguimos apagar agora. Tente novamente.';
 
-const countLabel = (count) => (count === 1 ? '1 produto' : `${count} produtos`);
+const countLabel = (count) => plural(count, 'produto', 'produtos');
 
 function deleteText(category) {
   const question = `Apagar a categoria ${category.name}?`;

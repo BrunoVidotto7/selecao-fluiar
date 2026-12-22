@@ -83,7 +83,7 @@ public class ProductService {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ProductResponse create(UUID officeId, UUID listId, ProductRequest request) {
         requireValidQuantity(request.unit(), request.quantity());
-        transactions.executeWithoutResult(status -> requireListInOffice(officeId, listId));
+        requireBeforeFetch(request, () -> requireListInOffice(officeId, listId));
         var confirmation = bindings.confirm(request);
         return transactions.execute(status -> {
             ShoppingList list = lockList(officeId, listId);
@@ -112,7 +112,7 @@ public class ProductService {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ProductResponse update(UUID officeId, UUID productId, ProductRequest request) {
         requireValidQuantity(request.unit(), request.quantity());
-        transactions.executeWithoutResult(status -> requireProductInOffice(officeId, productId));
+        requireBeforeFetch(request, () -> requireProductInOffice(officeId, productId));
         var confirmation = bindings.confirm(request);
         return transactions.execute(status -> {
             ShoppingList list = lockListOfProduct(officeId, productId);
@@ -137,6 +137,13 @@ public class ProductService {
 
             return ProductResponse.of(product);
         });
+    }
+
+    /** Only a binding fetches the store page; other writes get the same 404 from their own list lock. */
+    private void requireBeforeFetch(ProductRequest request, Runnable access) {
+        if (request.storeSync() instanceof StoreSyncRequest.Bind) {
+            transactions.executeWithoutResult(status -> access.run());
+        }
     }
 
     private static void requireValidQuantity(ProductUnit unit, BigDecimal quantity) {

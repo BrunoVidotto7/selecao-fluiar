@@ -10,10 +10,7 @@ public record ClientChangeReadRequest(@NotNull @PositiveOrZero Long observedRevi
 
     @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
     public static ClientChangeReadRequest from(JsonNode body) {
-        if (body == null || !body.isObject() || body.size() != 1 || !body.has(REVISION_FIELD)) {
-            throw new IllegalArgumentException("Expected only observedRevision.");
-        }
-        JsonNode revision = body.get(REVISION_FIELD);
+        JsonNode revision = Inputs.onlyField(body, REVISION_FIELD);
         if (!revision.isIntegralNumber() || !revision.canConvertToLong() || revision.longValue() < 0) {
             throw new IllegalArgumentException("Expected a nonnegative long revision.");
         }

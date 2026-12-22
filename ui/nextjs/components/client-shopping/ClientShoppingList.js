@@ -1,25 +1,23 @@
 'use client';
-import { formatQuantity } from '@/lib/quantity';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { unstable_rethrow, useRouter } from 'next/navigation';
-import { Crumbs, EmptyState } from '../ui/Display';
+import { Crumbs, EmptyState, Title } from '../ui/Display';
 import { Segmented } from '../ui/Fields';
 import { useToast } from '../feedback/Feedback';
-import ItemClassification from '../lista/ItemClassification';
 import ItemLinks from '../lista/ItemLinks';
 import ListFilterSelects, { filteredEmptyText } from '../lista/ListFilterSelects';
-import ProductThumb from '../lista/ProductThumb';
+import { BoughtMark, PrintCell, ReadOnlyItemCells, RoomTableHead } from '../lista/TableParts';
 import ProductClientNotesEditor from '../lista/ProductClientNotesEditor';
 import ProfileNotes from '../lista/ProfileNotes';
 import PrintBar from '../lista/PrintBar';
 import PrintSheet from '../lista/PrintSheet';
 import usePrintSelection from '../lista/usePrintSelection';
 import { ListNote, ListSignature } from '../lista/ListFooter';
-import { priceText, splitTitle } from '@/lib/format';
-import { matchesListFilters, useListFilters } from '@/lib/category-filter';
+import { splitTitle } from '@/lib/format';
+import { matchesFilters, useListFilters } from '@/lib/category-filter';
+import { SAVE_FAILED_DETAIL } from '@/lib/messages';
+import useMounted from '@/lib/use-mounted';
 import { setClientPurchase, saveClientNotes } from './actions';
-
-const SAVE_FAILED_DETAIL = 'Não conseguimos salvar agora. Tente novamente.';
 
 export default function ClientShoppingList({ list }) {
   return <ListContent key={list.id} list={list} />;
@@ -31,14 +29,10 @@ function ListContent({ list }) {
   const print = usePrintSelection(list.rooms); // Unfiltered rooms: the selection survives filters.
   const [pendingIds, setPendingIds] = useState(new Set());
   const pending = useRef(new Set());
-  const mounted = useRef(true);
+  const mounted = useMounted();
   const router = useRouter();
   const toast = useToast();
   const [title, emphasis] = splitTitle(list.name);
-  useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; };
-  }, []);
 
   const purchase = async (productId, bought) => {
     if (pending.current.has(productId)) return;
@@ -65,11 +59,11 @@ function ListContent({ list }) {
     if (mounted.current && result.ok) router.refresh();
     return result;
   };
-  const matches = (product) => (filter === 'all' || (filter === 'done') === product.bought) && matchesListFilters(product, filters);
+  const matches = (product) => matchesFilters(product, filter, filters);
   const visibleCount = list.rooms.reduce((total, room) => total + room.products.filter(matches).length, 0);
   return <div className="listdoc">
     <Crumbs items={[{ href: '/minhas-listas', label: 'Minhas listas' }, { label: list.name }]} />
-    <header style={{ paddingTop: 18 }}><h1>{title}{emphasis && <> <em>{emphasis}</em></>}</h1>
+    <header style={{ paddingTop: 18 }}><h1><Title em={emphasis}>{title}</Title></h1>
       {list.description && <p className="meta">{list.description}</p>}
     </header>
     {list.stats.totalProducts > 0 ? <>
@@ -79,24 +73,19 @@ function ListContent({ list }) {
         { value: 'done', label: 'Comprados', count: list.stats.boughtProducts },
       ]} />
         <ListFilterSelects filters={filters} /></div>
-      {list.rooms.filter((room) => room.products.length).map((room) => <section key={room.id} hidden={!room.products.some(matches)}>
+      {list.rooms.filter((room) => room.products.length).map((room) => {
+        const shown = { ...room, products: room.products.filter(matches) };
+        return <section key={room.id} hidden={!shown.products.length}>
         <div className="roomhead"><h2>{room.name}</h2><span>{room.products.filter((product) => product.bought).length} de {room.products.length} comprados</span></div>
         <div className="tbl view"><table>
-          <thead><tr><th className="pr"><input type="checkbox" className="check" checked={print.isRoomSelected({ ...room, products: room.products.filter(matches) })}
-            onChange={() => print.toggleRoom({ ...room, products: room.products.filter(matches) })} aria-label={`Selecionar todos de ${room.name}`} /></th><th className="ck" aria-label="Comprado">✓</th><th className="qt">Qtd.</th><th className="it">Item</th><th>Opções e observações</th></tr></thead>
+          <RoomTableHead roomName={room.name} selected={print.isRoomSelected(shown)} onSelect={() => print.toggleRoom(shown)} notesLabel="Opções e observações" />
           <tbody>{room.products.map((product) => <tr key={product.id} hidden={!matches(product)} className={product.bought ? 'done' : ''}>
-            <td className="pr"><input type="checkbox" className="check" checked={print.selected.has(product.id)}
-              aria-label={`Imprimir: ${product.name}`} onChange={() => print.toggle(product.id)} /></td>
+            <PrintCell name={product.name} selected={print.selected.has(product.id)} onSelect={() => print.toggle(product.id)} />
             <td className="ck">{list.canEdit
               ? <input type="checkbox" className="check" checked={product.bought} disabled={pendingIds.has(product.id)}
                 aria-label={`Comprado: ${product.name}`} onChange={(event) => purchase(product.id, event.target.checked)} />
-              : <span className={'mark ' + (product.bought ? 'on' : 'off')} role="img" aria-label={product.bought ? 'Comprado' : 'Ainda não comprado'} />}</td>
-            <td className="qt"><span className="ro-qty">{formatQuantity(product.quantity, product.unit)}</span></td>
-            <td className="it"><div className="itm">
-              <ProductThumb imageUrl={product.imageUrl} />
-              <div className="txt"><span className="ro-name">{product.name}</span><ItemClassification category={product.category} tags={product.tags} />
-                <span className="price">{priceText(product)}</span></div>
-            </div></td>
+              : <BoughtMark bought={product.bought} />}</td>
+            <ReadOnlyItemCells product={product} />
             <td><ItemLinks links={product.links} empty="Opções em breve" />
               {product.notes && <p className="meta"><b>Nota interna:</b> {product.notes}</p>}
               {list.canEdit && <ProductClientNotesEditor productId={product.id} productName={product.name} clientId={list.clientId}
@@ -107,7 +96,8 @@ function ListContent({ list }) {
             </td>
           </tr>)}</tbody>
         </table></div>
-      </section>)}
+        </section>;
+      })}
       {!visibleCount && <p className="filtered-empty">{filteredEmptyText(filters.hasActiveFilter, filter)}</p>}
     </> : <EmptyState icon="bag" title="Esta lista ainda não tem produtos" text="O escritório está preparando sua seleção." />}
     <PrintBar count={print.selected.size} onPrint={() => window.print()} onClear={print.clear} />

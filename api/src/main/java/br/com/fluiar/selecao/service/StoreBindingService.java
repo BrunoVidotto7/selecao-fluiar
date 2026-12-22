@@ -1,13 +1,15 @@
 package br.com.fluiar.selecao.service;
 
+import br.com.fluiar.selecao.exception.ErrorMessages;
 import br.com.fluiar.selecao.dto.ProductImportPreview;
 import br.com.fluiar.selecao.dto.ProductRequest;
 import br.com.fluiar.selecao.dto.StoreSyncRequest;
 import br.com.fluiar.selecao.exception.ApiException;
 import br.com.fluiar.selecao.model.Product;
-import br.com.fluiar.selecao.model.ProductImage;
 import br.com.fluiar.selecao.model.ProductStoreSync;
 import br.com.fluiar.selecao.repository.ProductImageRepository;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
@@ -45,13 +47,16 @@ public class StoreBindingService {
     }
 
     public boolean persistImage(Product product, StoreProductCollector.DownloadedImage image) {
-        var old=images.findByProductId(product.getId());
-        if (old.isPresent() && java.util.Arrays.equals(old.get().getData(), image.data())
-                && old.get().getContentType().equals(image.contentType())) return false;
-        images.deleteByProductId(product.getId());
-        var saved=images.saveAndFlush(new ProductImage(product.getId(),image.contentType(),image.data()));
-        product.imageSaved(saved.getId());
+        if (images.holds(product.getId(),image.contentType(),sha256(image.data()))) return false;
+        product.imageSaved(images.replace(product.getId(),image.contentType(),image.data()).getId());
         return true;
     }
-    private static ApiException invalid() { return ApiException.invalidField(STORE_SYNC_FIELD,br.com.fluiar.selecao.exception.ErrorMessages.PRODUCT_STORE_SYNC_MISMATCH); }
+    private static byte[] sha256(byte[] data) {
+        try {
+            return MessageDigest.getInstance("SHA-256").digest(data);
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException(exception);
+        }
+    }
+    private static ApiException invalid() { return ApiException.invalidField(STORE_SYNC_FIELD,ErrorMessages.PRODUCT_STORE_SYNC_MISMATCH); }
 }

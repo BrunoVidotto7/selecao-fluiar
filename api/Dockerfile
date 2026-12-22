@@ -5,12 +5,17 @@ COPY .mvn .mvn
 COPY mvnw pom.xml ./
 RUN ./mvnw -q dependency:go-offline
 COPY src src
-RUN ./mvnw -q package -DskipTests
+# Split the jar into layers, so a code change does not push every dependency again.
+RUN ./mvnw -q package -DskipTests \
+    && java -Djarmode=tools -jar target/selecao-api-0.0.1-SNAPSHOT.jar extract --layers --application-filename app.jar --destination extracted
 
 FROM eclipse-temurin:25-jre
 RUN useradd --system --uid 10001 app
 WORKDIR /app
-COPY --from=build /build/target/selecao-api-0.0.1-SNAPSHOT.jar app.jar
+COPY --from=build /build/extracted/dependencies/ ./
+COPY --from=build /build/extracted/spring-boot-loader/ ./
+COPY --from=build /build/extracted/snapshot-dependencies/ ./
+COPY --from=build /build/extracted/application/ ./
 USER app
 EXPOSE 8080
 # Management port (health and metrics): keep it internal, never publish it.

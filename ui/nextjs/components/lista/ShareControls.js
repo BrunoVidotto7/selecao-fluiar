@@ -5,6 +5,7 @@ import Button from '../ui/Button';
 import { TextInput } from '../ui/Fields';
 import { useConfirm, useToast } from '../feedback/Feedback';
 import { rotateShareToken, sendListByEmail } from './actions';
+import useMounted from '@/lib/use-mounted';
 
 const COPY_FAILED_DETAIL = 'Não conseguimos copiar automaticamente. Selecione o link e copie manualmente.';
 const ROTATION_FAILED_DETAIL = 'Não conseguimos gerar um novo link. Tente novamente.';
@@ -20,7 +21,7 @@ function ShareControlsContent({ listId, shareToken, principal, members }) {
   const confirm = useConfirm();
   const toast = useToast();
   const router = useRouter();
-  const mounted = useRef(true);
+  const mounted = useMounted();
   const pending = useRef(false);
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
@@ -31,10 +32,6 @@ function ShareControlsContent({ listId, shareToken, principal, members }) {
   const currentOwnership = useRef({ localToken, token });
   const url = `${origin}/l/${token}`;
 
-  useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; };
-  }, []);
 
   // Confirmation must use the currently owned token.
   useEffect(() => {
