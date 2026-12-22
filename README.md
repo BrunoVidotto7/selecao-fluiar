@@ -119,6 +119,8 @@ Deploy the API first and the UI right after. Migration V12 drops the old product
 
 Migration V13 only adds the nullable `birth_date` and `cpf` columns to `clients`, so the API can roll back without a restore. Do not roll back only the UI once profiles have a birth date or CPF: the previous UI does not send these fields, and the full-replace `PUT /api/clients/{id}` clears them on every profile edit. Roll back the API and the UI together.
 
+Migration V16 widens the `products_unit_check` constraint to accept `LUMP_SUM` alongside `UNIT` and `SQUARE_METER`. Once any product uses `LUMP_SUM`, do not roll back the API or the UI to an earlier release: the previous API fails to read the enum value and the previous UI rejects it on edits.
+
 ## Production
 
 Production runs on one VPS with Docker Compose ([compose.prod.yaml](compose.prod.yaml)): PostgreSQL, the API, the Next.js app and Caddy, which serves `https://app.fluiar.com` with automatic HTTPS. Only Caddy publishes public ports (80 and 443); Vector listens only on the server's loopback (127.0.0.1:24224).
@@ -258,7 +260,7 @@ curl -sS 'http://localhost:8080/api/lists/<list-id>/products' \
   -d '{"roomId":"<room-id>","name":"Poltrona de leitura","quantity":2,"unit":"UNIT","unitPrice":1290.00,"notes":"Conferir medidas antes da compra","links":[]}'
 ```
 
-The `unit` field is either `UNIT` (the default) or `SQUARE_METER`. For `UNIT`, `quantity` is an integer from 1 to 999; for `SQUARE_METER`, it is a decimal from 0.01 to 999.99 with up to 2 decimal places.
+The `unit` field is `UNIT` (the default), `SQUARE_METER`, or `LUMP_SUM` ("Verba"). For `UNIT` and `LUMP_SUM`, `quantity` is an integer from 1 to 999; for `SQUARE_METER`, it is a decimal from 0.01 to 999.99 with up to 2 decimal places.
 
 Once invited and authenticated, the client uses a separate API surface:
 

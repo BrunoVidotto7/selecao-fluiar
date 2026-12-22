@@ -56,4 +56,10 @@ describe('PrintSheet', () => {
     expect(screen.getByText('Perfil: Maria Souza')).toBeTruthy();
     expect(screen.getByText(/\d{1,2} de \S+ de \d{4}/)).toBeTruthy();
   });
+
+  it('formats lump sum quantities with vb.', () => {
+    const withLumpSum = [{ id: 'r1', name: 'Sala', products: [product('e', 'Marcenaria', { quantity: 1, unit: 'LUMP_SUM' })] }];
+    render(<PrintSheet title="Casa nova" rooms={withLumpSum} selected={new Set(['e'])} />);
+    expect(screen.getByText('1 vb.')).toBeTruthy();
+  });
 });

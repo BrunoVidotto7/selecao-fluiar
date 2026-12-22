@@ -3,6 +3,7 @@ import { actionResult, ApiError, apiRequest } from '@/lib/api.server';
 import { requireAdmin } from '@/lib/auth.server';
 import { isUuid } from '@/lib/route-input';
 import { revalidateWorkspaceData } from '@/lib/revalidate.server';
+import { isProductUnit } from '@/lib/quantity';
 import { validateProductImage } from '@/lib/validation';
 import { downloadProductImage, fetchPageImages } from '@/lib/image-import.server';
 import { invalidInput, isPlainObject, requireIds } from '@/lib/action-input.server';
@@ -10,8 +11,6 @@ import { invalidInput, isPlainObject, requireIds } from '@/lib/action-input.serv
 const HTTP_NOT_FOUND = 404;
 const NOT_FOUND_DETAIL = 'Não encontramos o que você procurava.';
 const MAX_LINK_LENGTH = 2048;
-
-const isUnit = (unit) => unit === 'UNIT' || unit === 'SQUARE_METER';
 
 function statusBody(patch) {
   if (!isPlainObject(patch)
@@ -44,7 +43,7 @@ function productBody(input) {
   if (!isPlainObject(input)
       || typeof input.name !== 'string' || !isUuid(input.roomId) || !isUuid(input.categoryId)
       || !Number.isFinite(input.quantity)
-      || (input.unit != null && !isUnit(input.unit))
+      || (input.unit != null && !isProductUnit(input.unit))
       || (input.unitPrice != null && (typeof input.unitPrice !== 'number' || !Number.isFinite(input.unitPrice)))
       || (input.notes != null && typeof input.notes !== 'string')
       || (input.bought != null && typeof input.bought !== 'boolean')

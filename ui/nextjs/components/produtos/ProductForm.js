@@ -185,7 +185,7 @@ export default function ProductForm({ listId, product, rooms, categories, tags =
   });
 
   const busy = f.busy || deleting || searchingImages || searchingProduct;
-  const isUnit = f.values.unidade === 'UNIT';
+  const isIntegerUnit = f.values.unidade !== 'SQUARE_METER';
   const qty = parseQuantity(f.values.qtd);
   const setQty = (n) => f.setValue('qtd', String(Math.min(MAX_QUANTITY, Math.max(MIN_QUANTITY, Math.trunc(n)))));
   const image = file ? previewUrl : importedImage || (removeImage ? null : imageSource(persistedImageUrl));
@@ -368,7 +368,7 @@ export default function ProductForm({ listId, product, rooms, categories, tags =
 
       <div className="row2">
         <Field id="qtd" label="Quantidade" error={f.errors.qtd}>
-          {isUnit ? (
+          {isIntegerUnit ? (
             <div className="stepper">
               <button type="button" onClick={() => setQty((Number.isFinite(qty) ? qty : MIN_QUANTITY) - 1)} aria-label="Diminuir">−</button>
               <input {...quantityProps} inputMode="numeric" />

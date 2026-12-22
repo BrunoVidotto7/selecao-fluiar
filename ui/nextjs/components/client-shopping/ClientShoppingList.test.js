@@ -108,10 +108,12 @@ test('choosing all groups clears the selected category and shows both groups whi
 });
 test('quantities show the pt-BR number with the unit label', () => {
   const area = { ...CLIENT_PRODUCT, id: '44444444-4444-4444-8444-444444448888', name: 'Tapete', unit: 'SQUARE_METER', quantity: 12.5 };
-  const list = { ...CLIENT_LIST, rooms: [{ ...CLIENT_LIST.rooms[0], products: [{ ...CLIENT_PRODUCT, quantity: 2 }, area] }] };
+  const lumpSum = { ...CLIENT_PRODUCT, id: '44444444-4444-4444-8444-444444449999', name: 'Mão de obra', unit: 'LUMP_SUM', quantity: 2 };
+  const list = { ...CLIENT_LIST, rooms: [{ ...CLIENT_LIST.rooms[0], products: [{ ...CLIENT_PRODUCT, quantity: 2 }, area, lumpSum] }] };
   render(<FeedbackProvider><ClientShoppingList list={list} /></FeedbackProvider>);
   expect(screen.getByText('2 un.')).toBeTruthy();
   expect(screen.getByText('12,5 m²')).toBeTruthy();
+  expect(screen.getByText('2 vb.')).toBeTruthy();
 });
 const OTHER = { ...CLIENT_PRODUCT, id: '44444444-4444-4444-8444-444444448888', name: 'Capacho', bought: true };
 const twoItems = { ...CLIENT_LIST, stats: { totalProducts: 2, boughtProducts: 1, pendingProducts: 1 },

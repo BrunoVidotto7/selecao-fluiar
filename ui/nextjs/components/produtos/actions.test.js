@@ -132,6 +132,19 @@ test('decimal quantity and unit are forwarded to create and update; patch carrie
   expect(JSON.parse(patchCall[1].body)).toEqual({ quantity: 1.5 });
 });
 
+test('LUMP_SUM unit is accepted on create and update while INVALID is rejected', async () => {
+  fetchMock.mockImplementation(async (url) => String(url).endsWith('/api/lists/' + LIST.id) ? json(LIST) : json(PRODUCT));
+  const body = { ...BODY, quantity: 2, unit: 'LUMP_SUM' };
+  expect((await saveProduct(LIST.id, null, body)).ok).toBe(true);
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ quantity: 2, unit: 'LUMP_SUM' });
+  expect((await saveProduct(LIST.id, PRODUCT.id, body)).ok).toBe(true);
+  const updateCall = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT');
+  expect(JSON.parse(updateCall[1].body)).toMatchObject({ quantity: 2, unit: 'LUMP_SUM' });
+  fetchMock.mockClear();
+  expect(await saveProduct(LIST.id, null, { ...BODY, unit: 'INVALID' })).toEqual(INVALID);
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
 test('optional DTO fields normalize to the API defaults', async () => {
   expect((await saveProduct(LIST.id, null, { name: 'Item', roomId: ROOM.id, categoryId: CATEGORY_ID, quantity: 1 })).ok).toBe(true);
   expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({

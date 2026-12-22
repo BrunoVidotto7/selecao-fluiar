@@ -115,7 +115,7 @@ test('new and edit product routes read actual list rooms and client identity, ne
   fetchMock.mockImplementation(serveList(LIST));
   const view = render(await NewProductPage({ ...props({ id: LIST.id }), searchParams: Promise.resolve({ ambiente: ROOM.id }) }));
   expect(screen.getByLabelText('Ambiente').value).toBe(ROOM.id);
-  expect(screen.getAllByRole('option').map((option) => option.value)).toEqual(['', ROOM.id, '', 'CIVIL', 'AMBIENTACAO', '', 'UNIT', 'SQUARE_METER']);
+  expect(screen.getAllByRole('option').map((option) => option.value)).toEqual(['', ROOM.id, '', 'CIVIL', 'AMBIENTACAO', '', 'UNIT', 'SQUARE_METER', 'LUMP_SUM']);
   expect(screen.getByText('Casa nova · Mariana Souza')).toBeTruthy();
   view.rerender(await EditProductPage(props({ id: LIST.id, produtoId: PRODUCT.id })));
   expect(screen.getByLabelText('Nome do produto').value).toBe(PRODUCT.name);

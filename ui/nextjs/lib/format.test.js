@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { formatIsoDate, formatLongDate, formatShortDate, formatUpdatedAt, imageSource, maskCpf, maskDate, parseBRL, toIsoDate, todayIsoDate } from './format';
+import { formatIsoDate, formatLongDate, formatShortDate, formatUpdatedAt, imageSource, maskCpf, maskDate, parseBRL, priceText, toIsoDate, todayIsoDate } from './format';
 import { PRODUCT } from '@/test-support/fixtures';
 
 beforeEach(() => vi.stubEnv('NEXT_PUBLIC_API_URL', 'http://localhost:8080'));
@@ -77,4 +77,11 @@ test('ISO dates convert to and from dd/mm/aaaa without a time zone shift', () =>
 
 test('today is the Sao Paulo calendar day', () => {
   expect(todayIsoDate(new Date('2026-11-12T02:30:00Z'))).toBe('2026-11-11');
+});
+
+test('priceText omits multiplication for quantity 1 and uses vb. for LUMP_SUM', () => {
+  const single = priceText({ unit: 'LUMP_SUM', quantity: 1, unitPrice: 5000 });
+  expect(single).toMatch(/R\$\s5\.000,00/);
+  expect(single).not.toContain('×');
+  expect(priceText({ unit: 'LUMP_SUM', quantity: 2, unitPrice: 5000 })).toMatch(/2 vb\. × R\$\s5\.000,00/);
 });
