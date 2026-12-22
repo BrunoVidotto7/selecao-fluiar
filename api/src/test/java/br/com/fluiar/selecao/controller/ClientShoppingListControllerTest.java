@@ -1,6 +1,7 @@
 package br.com.fluiar.selecao.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.InstanceOfAssertFactories.BIG_DECIMAL;
 
 import br.com.fluiar.selecao.model.CategoryGroup;
 import br.com.fluiar.selecao.model.ProductImage;
@@ -67,6 +68,26 @@ class ClientShoppingListControllerTest extends ApiIntegrationTest {
         assertThat(result).bodyJson().extractingPath("$.rooms[0].products[0].category.deleted").isEqualTo(false);
         assertThat(result).bodyJson().extractingPath("$.rooms[0].products[0].category.displayOrder").isEqualTo(1000);
         assertThat(result).bodyJson().extractingPath("$.rooms[0].products[0].tags").asArray().isEmpty();
+    }
+
+    @Test
+    void clientListIncludesLumpSumUnit() {
+        UUID roomId = jdbc.queryForObject("select room_id from products where id = ?", UUID.class, productId);
+        jdbc.update("delete from products where id = ?", productId);
+        var created = mvc.post().uri("/api/lists/{listId}/products", listId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(Map.of("roomId", roomId, "categoryId", categoryId(admin, "Outros"), "name", "Marcenaria",
+                        "quantity", 2, "unit", "LUMP_SUM")))
+                .exchange();
+        assertThat(created).hasStatus(HttpStatus.CREATED);
+
+        var result = read(owner, listId);
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        assertThat(result).bodyJson().extractingPath("$.rooms[0].products[0].unit").isEqualTo("LUMP_SUM");
+        assertThat(result).bodyJson().extractingPath("$.rooms[0].products[0].quantity").convertTo(BIG_DECIMAL)
+                .isEqualByComparingTo("2");
     }
 
     @Test
