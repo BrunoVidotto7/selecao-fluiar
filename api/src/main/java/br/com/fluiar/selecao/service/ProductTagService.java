@@ -39,8 +39,10 @@ public class ProductTagService {
     public List<ProductTagResponse> list(UUID officeId) {
         Collator collator = Collator.getInstance(Locale.forLanguageTag("pt-BR"));
         collator.setStrength(Collator.PRIMARY);
-        return tagRepository.findActiveSummaries(officeId).stream()
-                .sorted(Comparator.comparing(ProductTagResponse::name, collator))
+        return tagRepository.findActiveOrderedSummaries(officeId).stream()
+                .sorted(Comparator.comparingInt(ProductTagRepository.OrderedSummary::displayOrder)
+                        .thenComparing(ProductTagRepository.OrderedSummary::name, collator))
+                .map(summary -> new ProductTagResponse(summary.id(), summary.name(), summary.productCount()))
                 .toList();
     }
 

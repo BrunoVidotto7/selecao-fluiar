@@ -1,6 +1,5 @@
 package br.com.fluiar.selecao.repository;
 
-import br.com.fluiar.selecao.dto.ProductCategoryResponse;
 import br.com.fluiar.selecao.model.CategoryGroup;
 import br.com.fluiar.selecao.model.ProductCategory;
 import jakarta.persistence.LockModeType;
@@ -12,6 +11,9 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 public interface ProductCategoryRepository extends JpaRepository<ProductCategory, UUID> {
+
+    record OrderedSummary(UUID id, CategoryGroup group, String name, int displayOrder, long productCount) {
+    }
 
     Optional<ProductCategory> findByIdAndOfficeId(UUID id, UUID officeId);
 
@@ -25,11 +27,12 @@ public interface ProductCategoryRepository extends JpaRepository<ProductCategory
 
     /** The service sorts the result, so the query has no {@code order by}. */
     @Query("""
-            select new br.com.fluiar.selecao.dto.ProductCategoryResponse(c.id, c.group, c.name, count(p.id))
+            select new br.com.fluiar.selecao.repository.ProductCategoryRepository$OrderedSummary(
+                    c.id, c.group, c.name, c.displayOrder, count(p.id))
             from ProductCategory c
             left join Product p on p.category = c
             where c.officeId = :officeId and c.deletedAt is null
-            group by c.id, c.group, c.name
+            group by c.id, c.group, c.name, c.displayOrder
             """)
-    List<ProductCategoryResponse> findActiveSummaries(UUID officeId);
+    List<OrderedSummary> findActiveOrderedSummaries(UUID officeId);
 }

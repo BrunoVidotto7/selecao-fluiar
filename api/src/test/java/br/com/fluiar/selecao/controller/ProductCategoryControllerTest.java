@@ -33,7 +33,7 @@ class ProductCategoryControllerTest extends ApiIntegrationTest {
     private static final String LOCK_OFFICES = "select id from offices where id = ? for update";
 
     @Test
-    void listsActiveCategoriesOrderedByGroupThenPortugueseAlphabeticalOrder() {
+    void listsActiveCategoriesInDisplayOrderByGroup() {
         var paula = createAdmin(PAULA_NAME, PAULA_EMAIL);
 
         var result = requestList(paula);
@@ -44,11 +44,33 @@ class ProductCategoryControllerTest extends ApiIntegrationTest {
         assertThat(names).hasSize(22);
         assertThat(groups.subList(0, 14)).containsOnly("CIVIL");
         assertThat(groups.subList(14, 22)).containsOnly("AMBIENTACAO");
-        assertThat(names.subList(0, 14)).startsWith("Acessibilidade").endsWith("Vidros e espelhos")
-                .containsSubsequence("Luminotécnica", "Outros", "Pedras");
-        assertThat(names.subList(14, 22)).startsWith("Adornos").endsWith("Têxteis")
-                .containsSubsequence("Mobiliário solto", "Outros", "Têxteis");
+        assertThat(names.subList(0, 14)).containsExactly(
+                "Hidráulica", "Elétrica", "Climatização", "Pisos, revestimentos e rodapés",
+                "Esquadrias", "Forros", "Pedras", "Louças e metais", "Pinturas e texturas",
+                "Vidros e espelhos", "Luminotécnica", "Acústica", "Acessibilidade", "Outros");
+        assertThat(names.subList(14, 22)).containsExactly(
+                "Marcenaria", "Eletrodomésticos", "Equipamentos", "Iluminação decorativa",
+                "Mobiliário solto", "Têxteis", "Adornos", "Outros");
         assertThat(result).bodyJson().extractingPath("$[0].productCount").isEqualTo(0);
+    }
+
+    @Test
+    void customCategoriesAppearAlphabeticallyBeforeOutrosAndRenamedOrRestoredDefaultsKeepPosition() {
+        var paula = createAdmin(PAULA_NAME, PAULA_EMAIL);
+        assertThat(requestCreate(paula, CategoryGroup.CIVIL, "Zeladoria")).hasStatus(HttpStatus.CREATED);
+        assertThat(requestCreate(paula, CategoryGroup.CIVIL, "Alvenaria")).hasStatus(HttpStatus.CREATED);
+
+        List<String> afterCustom = names(requestList(paula));
+        assertThat(afterCustom.subList(12, 16)).containsExactly("Acessibilidade", "Alvenaria", "Zeladoria", "Outros");
+
+        UUID hidraulicaId = categoryId(paula, CategoryGroup.CIVIL, "Hidráulica");
+        assertThat(requestRename(paula, hidraulicaId, "Z-Hidráulica")).hasStatus(HttpStatus.OK);
+        UUID eletricaId = categoryId(paula, CategoryGroup.CIVIL, "Elétrica");
+        assertThat(requestDelete(paula, eletricaId)).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(requestCreate(paula, CategoryGroup.CIVIL, "Elétrica")).hasStatus(HttpStatus.CREATED);
+
+        List<String> afterRenameAndRestore = names(requestList(paula));
+        assertThat(afterRenameAndRestore.subList(0, 3)).containsExactly("Z-Hidráulica", "Elétrica", "Climatização");
     }
 
     @Test

@@ -44,9 +44,12 @@ public class ProductCategoryService {
     public List<ProductCategoryResponse> list(UUID officeId) {
         Collator collator = Collator.getInstance(Locale.forLanguageTag("pt-BR"));
         collator.setStrength(Collator.PRIMARY);
-        return categoryRepository.findActiveSummaries(officeId).stream()
-                .sorted(Comparator.comparing(ProductCategoryResponse::group)
-                        .thenComparing(ProductCategoryResponse::name, collator))
+        return categoryRepository.findActiveOrderedSummaries(officeId).stream()
+                .sorted(Comparator.comparing(ProductCategoryRepository.OrderedSummary::group)
+                        .thenComparingInt(ProductCategoryRepository.OrderedSummary::displayOrder)
+                        .thenComparing(ProductCategoryRepository.OrderedSummary::name, collator))
+                .map(summary -> new ProductCategoryResponse(
+                        summary.id(), summary.group(), summary.name(), summary.productCount()))
                 .toList();
     }
 

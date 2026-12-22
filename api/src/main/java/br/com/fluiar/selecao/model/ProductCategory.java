@@ -8,8 +8,10 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.text.Collator;
 import java.text.Normalizer;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.Locale;
 import java.util.UUID;
 import org.hibernate.annotations.CreationTimestamp;
@@ -21,6 +23,8 @@ public class ProductCategory {
 
     public static final int NAME_MAX_LENGTH = 60;
     public static final String DEFAULT_NAME = "Outros";
+    public static final int CUSTOM_DISPLAY_ORDER = 500;
+    public static final int OUTROS_DISPLAY_ORDER = 1000;
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -35,6 +39,8 @@ public class ProductCategory {
     private String name;
 
     private String nameKey;
+
+    private int displayOrder = CUSTOM_DISPLAY_ORDER;
 
     private Instant deletedAt;
 
@@ -74,6 +80,18 @@ public class ProductCategory {
 
     public String getName() {
         return name;
+    }
+
+    public int getDisplayOrder() {
+        return displayOrder;
+    }
+
+    public static Comparator<ProductCategory> displayComparator() {
+        Collator collator = Collator.getInstance(Locale.forLanguageTag("pt-BR"));
+        collator.setStrength(Collator.PRIMARY);
+        return Comparator.comparing(ProductCategory::getGroup)
+                .thenComparingInt(ProductCategory::getDisplayOrder)
+                .thenComparing(ProductCategory::getName, collator);
     }
 
     public boolean isDeleted() {
