@@ -510,10 +510,10 @@ test('deleted products do not render ghost rows and bought highlights retain the
   await act(async () => {});
 });
 
-const LUZ = { id: '55555555-5555-4555-8555-555555555552', group: 'CIVIL', name: 'Luminotécnica', deleted: false };
-const FRETE = { id: '66666666-6666-4666-8666-666666666661', name: 'Frete', deleted: false };
-const MATERIAL = { id: '66666666-6666-4666-8666-666666666662', name: 'Material', deleted: false };
-const ANTIGA = { id: '66666666-6666-4666-8666-666666666663', name: 'Antiga', deleted: true };
+const LUZ = { id: '55555555-5555-4555-8555-555555555552', group: 'CIVIL', name: 'Luminotécnica', deleted: false, displayOrder: 11 };
+const FRETE = { id: '66666666-6666-4666-8666-666666666661', name: 'Frete', deleted: false, displayOrder: 3 };
+const MATERIAL = { id: '66666666-6666-4666-8666-666666666662', name: 'Material', deleted: false, displayOrder: 1 };
+const ANTIGA = { id: '66666666-6666-4666-8666-666666666663', name: 'Antiga', deleted: true, displayOrder: 500 };
 const categorized = (overrides = {}) => ({
   ...fullList,
   rooms: [
@@ -559,7 +559,7 @@ test('filters items by category', () => {
 test('offers only categories present in the list', () => {
   render(viewOf(categorized()));
   const labels = [...screen.getByRole('combobox', { name: 'Categoria' }).querySelectorAll('option')].map((o) => o.textContent);
-  expect(labels).toEqual(['Todas as categorias', 'Eletrodomésticos', 'Luminotécnica']);
+  expect(labels).toEqual(['Todas as categorias', 'Luminotécnica', 'Eletrodomésticos']);
 });
 
 test('combines with status filter and keeps category', () => {
@@ -617,12 +617,27 @@ test('tag filter renders only when active tags exist, filters items and shows co
   expect(screen.queryByRole('combobox', { name: 'Tag' })).toBeNull();
   rerender(viewOf(tagged()));
   expect([...screen.getByRole('combobox', { name: 'Tag' }).querySelectorAll('option')].map((o) => o.textContent))
-    .toEqual(['Todas as tags', 'Frete', 'Material']);
+    .toEqual(['Todas as tags', 'Material', 'Frete']);
   pickTag(MATERIAL.id);
   expect(screen.getByText('Varal')).toBeTruthy();
   expect(screen.queryByText('Batedeira')).toBeNull();
   pickGroup('AMBIENTACAO');
   expect(screen.getByText('Nenhum item encontrado com esses filtros.')).toBeTruthy();
+});
+
+test('choosing all groups clears the selected category while keeping tag, status and print selection', () => {
+  const { container } = render(viewOf(tagged()));
+  fireEvent.click(printBox('Capacho'));
+  fireEvent.click(screen.getByRole('button', { name: /^Comprados/ }));
+  pickTag(MATERIAL.id);
+  pickGroup('CIVIL');
+  pick(idOf(LUZ));
+  pickGroup('');
+  expect(screen.getByRole('combobox', { name: 'Categoria' }).value).toBe('');
+  expect(screen.getByRole('combobox', { name: 'Tag' }).value).toBe(MATERIAL.id);
+  expect(screen.getByRole('button', { name: /^Comprados/ }).getAttribute('aria-pressed')).toBe('true');
+  expect(screen.getByText('Varal')).toBeTruthy();
+  expect(sheetItems(container)).toEqual(['Capacho']);
 });
 
 test('print selection survives group, category and tag filter changes', () => {

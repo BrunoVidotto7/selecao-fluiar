@@ -29,9 +29,9 @@ test('purchase filters and counts use the saved list and do not erase note draft
   fireEvent.click(screen.getByRole('button', { name: /Comprados/ }));
   expect(screen.getByText('Nenhum item comprado ainda.')).toBeTruthy();
 });
-const LUZ = { id: '55555555-5555-4555-8555-555555555552', group: 'CIVIL', name: 'Luminotécnica', deleted: false };
-const FRETE = { id: '66666666-6666-4666-8666-666666666661', name: 'Frete', deleted: false };
-const ANTIGA = { id: '66666666-6666-4666-8666-666666666663', name: 'Antiga', deleted: true };
+const LUZ = { id: '55555555-5555-4555-8555-555555555552', group: 'CIVIL', name: 'Luminotécnica', deleted: false, displayOrder: 11 };
+const FRETE = { id: '66666666-6666-4666-8666-666666666661', name: 'Frete', deleted: false, displayOrder: 3 };
+const ANTIGA = { id: '66666666-6666-4666-8666-666666666663', name: 'Antiga', deleted: true, displayOrder: 500 };
 const twoCategories = {
   ...CLIENT_LIST,
   stats: { totalProducts: 2, boughtProducts: 1, pendingProducts: 1 },
@@ -85,6 +85,26 @@ test('combines group, category, conditional tag and status filters with empty me
   expect(screen.getByText('Pendente').closest('tr').hidden).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: /Comprados/ }));
   expect(screen.getByText('Nenhum item encontrado com esses filtros.')).toBeTruthy();
+});
+test('choosing all groups clears the selected category and shows both groups while keeping the selected tag', () => {
+  const withSharedTag = {
+    ...twoCategories,
+    rooms: [{ ...CLIENT_LIST.rooms[0], products: [
+      { ...CLIENT_PRODUCT, tags: [FRETE] },
+      { ...CLIENT_PRODUCT, id: '44444444-4444-4444-8444-444444447777', name: 'Pendente', category: LUZ, bought: true, tags: [FRETE, ANTIGA] },
+    ] }],
+  };
+  render(<FeedbackProvider><ClientShoppingList list={withSharedTag} /></FeedbackProvider>);
+  chooseTag(FRETE.id);
+  chooseGroup('CIVIL');
+  choose(LUZ.id);
+  expect(screen.getByText('Pendente').closest('tr').hidden).toBe(false);
+  expect(screen.getByText(CLIENT_PRODUCT.name).closest('tr').hidden).toBe(true);
+  chooseGroup('');
+  expect(screen.getByRole('combobox', { name: 'Categoria' }).value).toBe('');
+  expect(screen.getByRole('combobox', { name: 'Tag' }).value).toBe(FRETE.id);
+  expect(screen.getByText('Pendente').closest('tr').hidden).toBe(false);
+  expect(screen.getByText(CLIENT_PRODUCT.name).closest('tr').hidden).toBe(false);
 });
 test('quantities show the pt-BR number with the unit label', () => {
   const area = { ...CLIENT_PRODUCT, id: '44444444-4444-4444-8444-444444448888', name: 'Tapete', unit: 'SQUARE_METER', quantity: 12.5 };

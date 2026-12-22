@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { CATEGORY_GROUPS, categoryGroupLabel } from './category-groups';
 
 const GROUP_ORDER = new Map(CATEGORY_GROUPS.map(({ value }, index) => [value, index]));
+const DEFAULT_DISPLAY_ORDER = 500;
+const orderOf = (item) => item.displayOrder ?? DEFAULT_DISPLAY_ORDER;
 const allProducts = (rooms) => rooms.flatMap((room) => room.products);
 const comparePtBr = (a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' });
 const nameKey = (name) => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -17,8 +19,10 @@ const collidingKeys = (categories) => {
   return new Set([...groupsByKey].filter(([, groups]) => groups.size > 1).map(([key]) => key));
 };
 
-const compareCategories = (a, b) => comparePtBr(a.name, b.name)
-  || (GROUP_ORDER.get(a.group) ?? GROUP_ORDER.size) - (GROUP_ORDER.get(b.group) ?? GROUP_ORDER.size);
+const compareCategories = (a, b) =>
+  ((GROUP_ORDER.get(a.group) ?? GROUP_ORDER.size) - (GROUP_ORDER.get(b.group) ?? GROUP_ORDER.size))
+  || (orderOf(a) - orderOf(b))
+  || comparePtBr(a.name, b.name);
 
 /** Groups present in `rooms` (including deleted categories), in fixed Civil -> Ambientação order. */
 export function groupOptions(rooms) {
@@ -30,8 +34,8 @@ export function groupOptions(rooms) {
 export function categoryOptions(rooms, group = '') {
   const byId = new Map();
   for (const product of allProducts(rooms)) {
-    const { id, group: catGroup, name, deleted } = product.category;
-    if (!deleted && (!group || catGroup === group)) byId.set(id, { id, group: catGroup, name });
+    const { id, group: catGroup, name, deleted, displayOrder } = product.category;
+    if (!deleted && (!group || catGroup === group)) byId.set(id, { id, group: catGroup, name, displayOrder });
   }
   const unique = [...byId.values()].sort(compareCategories);
   const collisions = group ? new Set() : collidingKeys(unique);
@@ -41,15 +45,17 @@ export function categoryOptions(rooms, group = '') {
   }));
 }
 
-/** Non-deleted tags present in the products of `rooms`, unique and sorted in pt-BR. */
+/** Non-deleted tags present in the products of `rooms`, unique and sorted by displayOrder then pt-BR. */
 export function tagOptions(rooms) {
   const byId = new Map();
   for (const product of allProducts(rooms)) {
     for (const tag of product.tags ?? []) {
-      if (!tag.deleted) byId.set(tag.id, { value: tag.id, label: tag.name });
+      if (!tag.deleted) byId.set(tag.id, { value: tag.id, label: tag.name, displayOrder: tag.displayOrder });
     }
   }
-  return [...byId.values()].sort((a, b) => comparePtBr(a.label, b.label));
+  return [...byId.values()]
+    .sort((a, b) => (orderOf(a) - orderOf(b)) || comparePtBr(a.label, b.label))
+    .map(({ value, label }) => ({ value, label }));
 }
 
 export const matchesListFilters = (product, { group = '', categoryId = '', tagId = '' } = {}) =>
@@ -72,9 +78,7 @@ export function useListFilters(rooms) {
 
   const setGroup = (nextGroup) => {
     setSelectedGroup(nextGroup);
-    if (selectedCategory && !categoryOptions(rooms, nextGroup).some((option) => option.value === selectedCategory)) {
-      setSelectedCategory('');
-    }
+    setSelectedCategory('');
   };
 
   return {
