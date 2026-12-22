@@ -8,6 +8,6 @@ public record RoomResponse(UUID id, String name, int position, List<ProductRespo
 
     public static RoomResponse of(Room room) {
         return new RoomResponse(room.getId(), room.getName(), room.getPosition(),
-                room.getProducts().stream().map(ProductResponse::of).toList());
+                room.orderedProducts().stream().map(ProductResponse::of).toList());
     }
 }

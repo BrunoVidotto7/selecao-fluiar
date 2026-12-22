@@ -11,6 +11,7 @@ import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import org.hibernate.annotations.CreationTimestamp;
@@ -66,6 +67,13 @@ public class Room {
 
     public List<Product> getProducts() {
         return products;
+    }
+
+    /** Preserves {@code createdAt, id} order within the same category because {@code Stream.sorted} is stable. */
+    public List<Product> orderedProducts() {
+        return products.stream()
+                .sorted(Comparator.comparing(Product::getCategory, ProductCategory.displayComparator()))
+                .toList();
     }
 
     public void rename(String name) {

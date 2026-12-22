@@ -3,6 +3,7 @@ package br.com.fluiar.selecao.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.InstanceOfAssertFactories.BIG_DECIMAL;
 
+import br.com.fluiar.selecao.model.CategoryGroup;
 import br.com.fluiar.selecao.model.Product;
 import br.com.fluiar.selecao.model.ProductImage;
 import br.com.fluiar.selecao.model.ProductLink;
@@ -252,6 +253,72 @@ class ShoppingListControllerTest extends ApiIntegrationTest {
                 .isEqualByComparingTo("538.80");
         assertThat(result).bodyJson().extractingPath("$.stats.remainingTotal").convertTo(BIG_DECIMAL)
                 .isEqualByComparingTo("459.00");
+    }
+
+    @Test
+    void getListOrdersRoomProductsByGroupCategoryDisplayOrderAndCreationOrder() {
+        var paula = createAdmin(PAULA_NAME, PAULA_EMAIL);
+        UUID listId = createList(paula, createClient(paula, SERGIO_NAME), LIST_NAME);
+        UUID kitchenId = createRoom(paula, listId, KITCHEN);
+        UUID customCategoryId = createCategory(paula, CategoryGroup.CIVIL, "Alvenaria");
+        UUID hydraulicId = categoryId(paula, CategoryGroup.CIVIL, "Hidráulica");
+        UUID electricalId = categoryId(paula, CategoryGroup.CIVIL, "Elétrica");
+        UUID ceilingsId = categoryId(paula, CategoryGroup.CIVIL, "Forros");
+        UUID civilOthersId = categoryId(paula, CategoryGroup.CIVIL, "Outros");
+        UUID joineryId = categoryId(paula, CategoryGroup.AMBIENTACAO, "Marcenaria");
+        UUID looseFurnitureId = categoryId(paula, CategoryGroup.AMBIENTACAO, "Mobiliário solto");
+
+        UUID cabinetId = createProductInCategory(paula, listId, kitchenId, joineryId, "Armário");
+        createProductInCategory(paula, listId, kitchenId, electricalId, "Tomada 1");
+        createProductInCategory(paula, listId, kitchenId, hydraulicId, "Pia");
+        createProductInCategory(paula, listId, kitchenId, looseFurnitureId, "Sofá");
+        createProductInCategory(paula, listId, kitchenId, electricalId, "Tomada 2");
+        createProductInCategory(paula, listId, kitchenId, civilOthersId, "Item Extra");
+        createProductInCategory(paula, listId, kitchenId, customCategoryId, "Item Custom");
+        createProductInCategory(paula, listId, kitchenId, ceilingsId, "Item Removido");
+        jdbc.update("update product_categories set deleted_at = now() where id = ?", ceilingsId);
+
+        var result = requestList(paula, listId);
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        assertThat(result).bodyJson().extractingPath("$.rooms[0].products[*].name").asArray()
+                .containsExactly("Pia", "Tomada 1", "Tomada 2", "Item Removido", "Item Custom", "Item Extra",
+                        "Armário", "Sofá");
+
+        var move = mvc.put().uri("/api/products/{id}", cabinetId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(paula))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(Map.of("roomId", kitchenId, "categoryId", hydraulicId, "name", "Armário", "quantity", 1)))
+                .exchange();
+        assertThat(move).hasStatus(HttpStatus.OK);
+
+        var updated = requestList(paula, listId);
+
+        assertThat(updated).hasStatus(HttpStatus.OK);
+        assertThat(updated).bodyJson().extractingPath("$.rooms[0].products[*].name").asArray()
+                .containsExactly("Armário", "Pia", "Tomada 1", "Tomada 2", "Item Removido", "Item Custom",
+                        "Item Extra", "Sofá");
+    }
+
+    private UUID createCategory(TestSession session, CategoryGroup group, String name) {
+        var result = mvc.post().uri("/api/office/categories")
+                .header(HttpHeaders.AUTHORIZATION, bearer(session))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(Map.of("group", group.name(), "name", name)))
+                .exchange();
+        assertThat(result).hasStatus(HttpStatus.CREATED);
+        return UUID.fromString(readJson(result, "$.id"));
+    }
+
+    private UUID createProductInCategory(
+            TestSession session, UUID listId, UUID roomId, UUID categoryId, String name) {
+        var result = mvc.post().uri("/api/lists/{listId}/products", listId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(session))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(Map.of("roomId", roomId, "categoryId", categoryId, "name", name, "quantity", 1)))
+                .exchange();
+        assertThat(result).hasStatus(HttpStatus.CREATED);
+        return UUID.fromString(readJson(result, "$.id"));
     }
 
     @Test

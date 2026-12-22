@@ -2,6 +2,7 @@ package br.com.fluiar.selecao.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import br.com.fluiar.selecao.model.CategoryGroup;
 import br.com.fluiar.selecao.model.ProductImage;
 import br.com.fluiar.selecao.repository.ProductImageRepository;
 import br.com.fluiar.selecao.support.ApiIntegrationTest;
@@ -64,6 +65,7 @@ class ClientShoppingListControllerTest extends ApiIntegrationTest {
         assertThat(result).bodyJson().extractingPath("$.rooms[0].products[0].category.group").isEqualTo("AMBIENTACAO");
         assertThat(result).bodyJson().extractingPath("$.rooms[0].products[0].category.name").isEqualTo("Outros");
         assertThat(result).bodyJson().extractingPath("$.rooms[0].products[0].category.deleted").isEqualTo(false);
+        assertThat(result).bodyJson().extractingPath("$.rooms[0].products[0].category.displayOrder").isEqualTo(1000);
         assertThat(result).bodyJson().extractingPath("$.rooms[0].products[0].tags").asArray().isEmpty();
     }
 
@@ -87,9 +89,38 @@ class ClientShoppingListControllerTest extends ApiIntegrationTest {
         assertThat(result).hasStatus(HttpStatus.OK);
         assertThat(result).bodyJson().extractingPath("$.rooms[0].products[0].category.group").isEqualTo("AMBIENTACAO");
         assertThat(result).bodyJson().extractingPath("$.rooms[0].products[0].tags[*].name").asArray()
-                .containsExactly("Frete", "Mão de obra", "Material");
+                .containsExactly("Material", "Frete", "Mão de obra");
         assertThat(result).bodyJson().extractingPath("$.rooms[0].products[0].tags[*].deleted").asArray()
-                .containsExactly(true, false, false);
+                .containsExactly(false, true, false);
+        assertThat(result).bodyJson().extractingPath("$.rooms[0].products[0].tags[*].displayOrder").asArray()
+                .containsExactly(1, 3, 4);
+    }
+
+    @Test
+    void clientListOrdersRoomProductsByGroupCategoryAndCreationOrder() {
+        UUID roomId = jdbc.queryForObject("select room_id from products where id = ?", UUID.class, productId);
+        UUID joineryId = categoryId(admin, CategoryGroup.AMBIENTACAO, "Marcenaria");
+        UUID electricalId = categoryId(admin, CategoryGroup.CIVIL, "Elétrica");
+        UUID hydraulicId = categoryId(admin, CategoryGroup.CIVIL, "Hidráulica");
+        createProductInCategory(roomId, joineryId, "Marcenaria");
+        createProductInCategory(roomId, electricalId, "Elétrica 1");
+        createProductInCategory(roomId, hydraulicId, "Hidráulica");
+        createProductInCategory(roomId, electricalId, "Elétrica 2");
+
+        var result = read(owner, listId);
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        assertThat(result).bodyJson().extractingPath("$.rooms[0].products[*].name").asArray()
+                .containsExactly("Hidráulica", "Elétrica 1", "Elétrica 2", "Marcenaria", "Chair");
+    }
+
+    private void createProductInCategory(UUID roomId, UUID categoryId, String name) {
+        var result = mvc.post().uri("/api/lists/{listId}/products", listId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(Map.of("roomId", roomId, "categoryId", categoryId, "name", name, "quantity", 1)))
+                .exchange();
+        assertThat(result).hasStatus(HttpStatus.CREATED);
     }
 
     @Test
