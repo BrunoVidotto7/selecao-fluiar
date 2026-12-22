@@ -1,20 +1,17 @@
 'use client';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { IconButton } from '../ui/Button';
 import Button from '../ui/Button';
 import { Avatar, EmptyState } from '../ui/Display';
 import { SearchInput, TextInput } from '../ui/Fields';
-import { useConfirm, useToast, flash } from '../feedback/Feedback';
+import useConfirmedDelete from '../forms/useConfirmedDelete';
 import useApiForm from '../forms/useApiForm';
-import { unstable_rethrow, useRouter } from 'next/navigation';
 import { LIST_ROLE_LABELS } from '@/lib/list-roles';
-import { formatIsoDate, formatShortDate, formatUpdatedAt, maskCpf, maskDate, maskPhone, plural, toIsoDate } from '@/lib/format';
+import { formatIsoDate, formatShortDate, formatUpdatedAt, maskCpf, maskDate, maskPhone, plural, searchText, toIsoDate } from '@/lib/format';
 import { EmptyLists, ListCards } from '../listas/Listas';
 import { saveClient, deleteClient } from './actions';
 
-const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-const DELETE_FAILED_DETAIL = 'Não conseguimos excluir agora. Tente novamente.';
 const DELETE_SUCCESS_DETAIL = 'Perfil excluído.';
 const CLIENT_NAME_MAX_LENGTH = 120;
 const CLIENT_EMAIL_MAX_LENGTH = 254;
@@ -26,58 +23,21 @@ function deleteText(name, n) {
 }
 
 export function useDeleteClient({ destination } = {}) {
-  const confirm = useConfirm();
-  const toast = useToast();
-  const router = useRouter();
-  const pending = useRef(false);
-  const mounted = useRef(true);
-
-  useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; };
-  }, []);
-
-  return (client, listCount, onDone) => {
-    if (pending.current) return;
-    confirm({
-      title: `Excluir ${client.name}?`,
-      text: deleteText(client.name, listCount),
-      confirmLabel: 'Excluir perfil',
-      onConfirm: async () => {
-        if (pending.current) return;
-        pending.current = true;
-        try {
-          const result = await deleteClient(client.id);
-          if (!mounted.current) return;
-          if (!result.ok) {
-            toast(result.detail, 'err');
-            return;
-          }
-          await onDone?.();
-          if (!mounted.current) return;
-          if (destination) {
-            flash(DELETE_SUCCESS_DETAIL);
-            router.push(destination);
-          } else {
-            toast(DELETE_SUCCESS_DETAIL);
-          }
-          router.refresh();
-        } catch (error) {
-          unstable_rethrow(error);
-          if (mounted.current) toast(DELETE_FAILED_DETAIL, 'err');
-        } finally {
-          pending.current = false;
-        }
-      },
-    });
-  };
+  const confirmDelete = useConfirmedDelete({ destination, successDetail: DELETE_SUCCESS_DETAIL });
+  return (client, listCount, onDone) => confirmDelete({
+    title: `Excluir ${client.name}?`,
+    text: deleteText(client.name, listCount),
+    confirmLabel: 'Excluir perfil',
+    remove: () => deleteClient(client.id),
+    onDone,
+  });
 }
 
 /** @param {{ clients: import('./queries.server').ClientSummaryResponse[] }} props */
 export function ClientsTable({ clients }) {
   const [q, setQ] = useState('');
   const del = useDeleteClient();
-  const shown = useMemo(() => clients.filter((c) => norm(c.name).includes(norm(q.trim()))), [clients, q]);
+  const shown = useMemo(() => clients.filter((c) => searchText(c.name).includes(searchText(q.trim()))), [clients, q]);
 
   if (!clients.length) return <EmptyClients />;
   return (

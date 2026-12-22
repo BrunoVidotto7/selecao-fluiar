@@ -7,7 +7,7 @@ import { usePathname } from 'next/navigation';
 import Icon from '../ui/Icon';
 import Button from '../ui/Button';
 import { logout } from '../auth/actions';
-import { initials } from '@/lib/format';
+import { Avatar } from '../ui/Display';
 import { keepFocusInside } from '@/lib/focus';
 
 // Match the existing CSS drawer breakpoint.
@@ -66,7 +66,7 @@ export default function AppShell({ user, children }) {
           ))}
         </nav>
         <div className="me">
-          <div className="me-card"><span className="avatar">{initials(user.name)}</span><div><b>{user.name}</b><span>{user.officeName}</span></div></div>
+          <div className="me-card"><Avatar name={user.name} /><div><b>{user.name}</b><span>{user.officeName}</span></div></div>
           <form className="nav" action={logout}><Button type="submit" variant="text" className="out" icon="out" style={{ justifyContent: 'flex-start' }}>Sair</Button></form>
         </div>
       </aside>

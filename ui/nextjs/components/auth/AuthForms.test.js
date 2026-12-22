@@ -6,6 +6,7 @@ import { ForgotPasswordForm, LoginForm, ResetPasswordForm } from './AuthForms';
 import { FeedbackProvider } from '../feedback/Feedback';
 import { ME, CLIENT_ME } from '@/test-support/fixtures';
 import { confirmPasswordReset, login, requestPasswordReset } from './actions';
+import { deferred } from '@/test-support/deferred';
 
 const { push, refresh } = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock('next/navigation', async (importOriginal) => {
@@ -33,12 +34,6 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); sessionStorage.clear(); });
 
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
-
-function deferred() {
-  let resolve;
-  const promise = new Promise((yes) => { resolve = yes; });
-  return { promise, resolve };
-}
 
 const renderForm = (Form, props = {}) => render(<FeedbackProvider><Form {...props} /></FeedbackProvider>);
 const fillLogin = (password = 'password123') => { type('E-mail', ME.email); type('Senha', password); };

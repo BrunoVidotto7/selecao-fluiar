@@ -5,34 +5,29 @@ import { isUuid } from '@/lib/route-input';
 import { revalidateWorkspaceData } from '@/lib/revalidate.server';
 import { validateProductImage } from '@/lib/validation';
 import { downloadProductImage, fetchPageImages } from '@/lib/image-import.server';
+import { invalidInput, isPlainObject, requireIds } from '@/lib/action-input.server';
 
-const HTTP_BAD_REQUEST = 400;
 const HTTP_NOT_FOUND = 404;
-const INVALID_INPUT_DETAIL = 'Revise os dados enviados.';
 const NOT_FOUND_DETAIL = 'Não encontramos o que você procurava.';
 const MAX_LINK_LENGTH = 2048;
 
 const isUnit = (unit) => unit === 'UNIT' || unit === 'SQUARE_METER';
 
-function requireId(id) {
-  if (!isUuid(id)) throw new ApiError(HTTP_BAD_REQUEST, INVALID_INPUT_DETAIL);
-}
-
 function statusBody(patch) {
-  if (!patch || typeof patch !== 'object' || Array.isArray(patch)
+  if (!isPlainObject(patch)
       || (patch.bought != null && typeof patch.bought !== 'boolean')
       || (patch.quantity != null && !Number.isFinite(patch.quantity))) {
-    throw new ApiError(HTTP_BAD_REQUEST, INVALID_INPUT_DETAIL);
+    throw invalidInput();
   }
   return { bought: patch.bought, quantity: patch.quantity };
 }
 
 function storeSyncBody(value) {
   if (value === null) return null;
-  if (!value || typeof value !== 'object' || Array.isArray(value)
+  if (!isPlainObject(value)
       || typeof value.sourceUrl !== 'string' || !value.sourceUrl.trim() || value.sourceUrl.length > MAX_LINK_LENGTH
       || (value.variantId != null && (typeof value.variantId !== 'string' || !value.variantId.trim() || value.variantId.length > MAX_LINK_LENGTH))) {
-    throw new ApiError(HTTP_BAD_REQUEST, INVALID_INPUT_DETAIL);
+    throw invalidInput();
   }
   return { sourceUrl: value.sourceUrl.trim(), ...(value.variantId == null ? {} : { variantId: value.variantId }) };
 }
@@ -40,13 +35,13 @@ function storeSyncBody(value) {
 function tagIdsBody(value) {
   if (value == null) return [];
   if (!Array.isArray(value) || !Array.from(value).every((id) => isUuid(id))) {
-    throw new ApiError(HTTP_BAD_REQUEST, INVALID_INPUT_DETAIL);
+    throw invalidInput();
   }
   return [...value];
 }
 
 function productBody(input) {
-  if (!input || typeof input !== 'object' || Array.isArray(input)
+  if (!isPlainObject(input)
       || typeof input.name !== 'string' || !isUuid(input.roomId) || !isUuid(input.categoryId)
       || !Number.isFinite(input.quantity)
       || (input.unit != null && !isUnit(input.unit))
@@ -54,9 +49,9 @@ function productBody(input) {
       || (input.notes != null && typeof input.notes !== 'string')
       || (input.bought != null && typeof input.bought !== 'boolean')
       || (input.links != null && (!Array.isArray(input.links) || !Array.from(input.links).every((link) =>
-        link && typeof link === 'object' && !Array.isArray(link) && typeof link.url === 'string'
+        isPlainObject(link) && typeof link.url === 'string'
         && (link.note == null || typeof link.note === 'string'))))) {
-    throw new ApiError(HTTP_BAD_REQUEST, INVALID_INPUT_DETAIL);
+    throw invalidInput();
   }
   return {
     ...(Object.hasOwn(input, 'storeSync') ? { storeSync: storeSyncBody(input.storeSync) } : {}),
@@ -85,8 +80,8 @@ async function requireProductInList(listId, productId) {
  */
 export async function saveProduct(listId, productId, input) {
   return actionResult(async () => {
-    requireId(listId);
-    if (productId !== null) requireId(productId);
+    requireIds(listId);
+    if (productId !== null) requireIds(productId);
     const body = productBody(input);
     if (productId !== null) await requireProductInList(listId, productId);
 
@@ -102,8 +97,8 @@ export async function saveProduct(listId, productId, input) {
  * @returns {Promise<import('@/lib/api.server').ActionResult<import('../listas/queries.server').ProductResponse>>} */
 export async function patchProduct(listId, productId, patch) {
   return actionResult(async () => {
-    requireId(listId);
-    requireId(productId);
+    requireIds(listId);
+    requireIds(productId);
     const body = statusBody(patch);
     await requireProductInList(listId, productId);
     const product = await apiRequest(`/api/products/${productId}`, { method: 'PATCH', body });
@@ -115,32 +110,36 @@ export async function patchProduct(listId, productId, patch) {
 /** @param {string} listId @param {string} productId @returns {Promise<import('@/lib/api.server').ActionResult<undefined>>} */
 export async function deleteProduct(listId, productId) {
   return actionResult(async () => {
-    requireId(listId);
-    requireId(productId);
+    requireIds(listId);
+    requireIds(productId);
     await requireProductInList(listId, productId);
     await apiRequest(`/api/products/${productId}`, { method: 'DELETE' });
     revalidateWorkspaceData();
   });
 }
 
+async function putImage(productId, file) {
+  const body = new FormData();
+  body.append('file', file);
+  const image = await apiRequest(`/api/products/${productId}/image`, { method: 'PUT', body });
+  revalidateWorkspaceData();
+  return image;
+}
+
 /** @param {string} listId @param {string} productId @param {FormData} formData @returns {Promise<import('@/lib/api.server').ActionResult<{ imageUrl: string }>>} */
 export async function uploadProductImage(listId, productId, formData) {
   return actionResult(async () => {
-    requireId(listId);
-    requireId(productId);
+    requireIds(listId);
+    requireIds(productId);
     if (!(formData instanceof FormData) || formData.getAll('file').length > 1) {
-      throw new ApiError(HTTP_BAD_REQUEST, INVALID_INPUT_DETAIL);
+      throw invalidInput();
     }
     const file = formData.get('file');
     const error = validateProductImage(file);
-    if (error) throw new ApiError(HTTP_BAD_REQUEST, error);
+    if (error) throw new ApiError(400, error);
 
     await requireProductInList(listId, productId);
-    const body = new FormData();
-    body.append('file', file);
-    const image = await apiRequest(`/api/products/${productId}/image`, { method: 'PUT', body });
-    revalidateWorkspaceData();
-    return image;
+    return putImage(productId, file);
   });
 }
 
@@ -149,7 +148,7 @@ export async function findProductImages(pageUrl) {
   return actionResult(async () => {
     await requireAdmin();
     if (typeof pageUrl !== 'string' || !pageUrl.trim() || pageUrl.length > MAX_LINK_LENGTH) {
-      throw new ApiError(HTTP_BAD_REQUEST, INVALID_INPUT_DETAIL);
+      throw invalidInput();
     }
     return { images: await fetchPageImages(pageUrl.trim()) };
   });
@@ -160,25 +159,21 @@ export async function findProductImages(pageUrl) {
 export async function uploadProductImageFromUrl(listId, productId, imageUrl) {
   return actionResult(async () => {
     await requireAdmin();
-    requireId(listId);
-    requireId(productId);
+    requireIds(listId);
+    requireIds(productId);
     if (typeof imageUrl !== 'string' || !imageUrl.trim() || imageUrl.length > MAX_LINK_LENGTH) {
-      throw new ApiError(HTTP_BAD_REQUEST, INVALID_INPUT_DETAIL);
+      throw invalidInput();
     }
     await requireProductInList(listId, productId);
-    const body = new FormData();
-    body.append('file', await downloadProductImage(imageUrl.trim()));
-    const image = await apiRequest(`/api/products/${productId}/image`, { method: 'PUT', body });
-    revalidateWorkspaceData();
-    return image;
+    return putImage(productId, await downloadProductImage(imageUrl.trim()));
   });
 }
 
 /** @param {string} listId @param {string} productId @returns {Promise<import('@/lib/api.server').ActionResult<undefined>>} */
 export async function deleteProductImage(listId, productId) {
   return actionResult(async () => {
-    requireId(listId);
-    requireId(productId);
+    requireIds(listId);
+    requireIds(productId);
     await requireProductInList(listId, productId);
     await apiRequest(`/api/products/${productId}/image`, { method: 'DELETE' });
     revalidateWorkspaceData();
@@ -188,9 +183,9 @@ export async function deleteProductImage(listId, productId) {
 /** @param {string} listId @param {string} productId @param {string} clientId @returns {Promise<import('@/lib/api.server').ActionResult<undefined>>} */
 export async function deleteProductClientNote(listId, productId, clientId) {
   return actionResult(async () => {
-    requireId(listId);
-    requireId(productId);
-    requireId(clientId);
+    requireIds(listId);
+    requireIds(productId);
+    requireIds(clientId);
     await requireProductInList(listId, productId);
     await apiRequest(`/api/products/${productId}/client-notes/${clientId}`, { method: 'DELETE' });
     revalidateWorkspaceData();

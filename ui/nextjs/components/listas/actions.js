@@ -1,29 +1,23 @@
 'use server';
-import { actionResult, ApiError, apiRequest } from '@/lib/api.server';
+import { actionResult, apiRequest } from '@/lib/api.server';
 import { isUuid } from '@/lib/route-input';
 import { revalidateWorkspaceData } from '@/lib/revalidate.server';
 import { LIST_ROLE_LABELS } from '@/lib/list-roles';
-
-const HTTP_BAD_REQUEST = 400;
-const INVALID_INPUT_DETAIL = 'Revise os dados enviados.';
-
-function requireListId(id) {
-  if (!isUuid(id)) throw new ApiError(HTTP_BAD_REQUEST, INVALID_INPUT_DETAIL);
-}
+import { invalidInput, isPlainObject, requireIds } from '@/lib/action-input.server';
 
 const OPTIONAL_TEXT_FIELDS = ['description', 'projectCode', 'contract', 'contractorName', 'contractorDocument', 'siteZipCode', 'siteAddress'];
 const MEMBER_ROLES = Object.keys(LIST_ROLE_LABELS);
 
-const validMember = (member) => member && typeof member === 'object' && !Array.isArray(member)
+const validMember = (member) => isPlainObject(member)
   && isUuid(member.clientId) && MEMBER_ROLES.includes(member.role);
 
 function listBody(input) {
-  if (!input || typeof input !== 'object' || Array.isArray(input)
+  if (!isPlainObject(input)
       || typeof input.name !== 'string'
       || OPTIONAL_TEXT_FIELDS.some((field) => input[field] != null && typeof input[field] !== 'string')
       || !isUuid(input.clientId)
       || !Array.isArray(input.members) || !input.members.every(validMember)) {
-    throw new ApiError(HTTP_BAD_REQUEST, INVALID_INPUT_DETAIL);
+    throw invalidInput();
   }
   return {
     name: input.name,
@@ -48,7 +42,7 @@ function listBody(input) {
  */
 export async function saveList(id, input) {
   return actionResult(async () => {
-    if (id !== null) requireListId(id);
+    if (id !== null) requireIds(id);
     const body = listBody(input);
     const list = await apiRequest(id === null ? '/api/lists' : `/api/lists/${id}`, {
       method: id === null ? 'POST' : 'PUT', body,
@@ -61,7 +55,7 @@ export async function saveList(id, input) {
 /** @param {string} id @returns {Promise<import('@/lib/api.server').ActionResult<undefined>>} */
 export async function deleteList(id) {
   return actionResult(async () => {
-    requireListId(id);
+    requireIds(id);
     await apiRequest(`/api/lists/${id}`, { method: 'DELETE' });
     revalidateWorkspaceData();
   });

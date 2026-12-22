@@ -1,9 +1,6 @@
-import { formatQuantity } from '@/lib/quantity';
-import ItemClassification from './ItemClassification';
 import ItemLinks from './ItemLinks';
-import ProductThumb from './ProductThumb';
+import { BoughtMark, PrintCell, ReadOnlyItemCells, RoomTableHead } from './TableParts';
 import ProfileNotes from './ProfileNotes';
-import { priceText } from '@/lib/format';
 
 // Client preview without purchase controls, with print selection.
 /**
@@ -16,20 +13,13 @@ export default function ClientView({ rooms, selected, onSelect, onSelectRoom, is
       <h2>{r.name}</h2>
       <div className="tbl view">
         <table>
-          <thead><tr><th className="pr"><input type="checkbox" className="check" checked={isRoomSelected(r)}
-            onChange={() => onSelectRoom(r)} aria-label={`Selecionar todos de ${r.name}`} /></th><th className="ck" aria-label="Comprado">✓</th><th className="qt">Qtd.</th><th className="it">Item</th><th>Opções e observações</th></tr></thead>
+          <RoomTableHead roomName={r.name} selected={isRoomSelected(r)} onSelect={() => onSelectRoom(r)} notesLabel="Opções e observações" />
           <tbody>
             {r.products.map((it, productIndex) => (
               <tr key={it.id ?? productIndex} className={it.bought ? 'done' : ''}>
-                <td className="pr"><input type="checkbox" className="check" checked={selected.has(it.id)}
-                  onChange={() => onSelect(it.id)} aria-label={`Imprimir: ${it.name}`} /></td>
-                <td className="ck"><span className={'mark ' + (it.bought ? 'on' : 'off')} role="img" aria-label={it.bought ? 'Comprado' : 'Ainda não comprado'} /></td>
-                <td className="qt"><span className="ro-qty">{formatQuantity(it.quantity, it.unit)}</span></td>
-                <td className="it"><div className="itm">
-                  <ProductThumb imageUrl={it.imageUrl} />
-                  <div className="txt"><span className="ro-name">{it.name}</span><ItemClassification category={it.category} tags={it.tags} />
-                    <span className="price">{priceText(it)}</span></div>
-                </div></td>
+                <PrintCell name={it.name} selected={selected.has(it.id)} onSelect={() => onSelect(it.id)} />
+                <td className="ck"><BoughtMark bought={it.bought} /></td>
+                <ReadOnlyItemCells product={it} />
                 <td><ItemLinks links={it.links} empty="Opções em breve" />
                   {it.notes && <p className="meta"><b>Nota interna:</b> {it.notes}</p>}
                   <ProfileNotes notes={it.clientNotes} productName={it.name} />

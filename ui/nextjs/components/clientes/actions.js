@@ -1,22 +1,15 @@
 'use server';
-import { actionResult, ApiError, apiRequest } from '@/lib/api.server';
-import { isUuid } from '@/lib/route-input';
+import { actionResult, apiRequest } from '@/lib/api.server';
 import { revalidateWorkspaceData } from '@/lib/revalidate.server';
-
-const HTTP_BAD_REQUEST = 400;
-const INVALID_INPUT_DETAIL = 'Revise os dados enviados.';
-
-function requireClientId(id) {
-  if (!isUuid(id)) throw new ApiError(HTTP_BAD_REQUEST, INVALID_INPUT_DETAIL);
-}
+import { invalidInput, isPlainObject, requireIds } from '@/lib/action-input.server';
 
 const isTextOrNull = (value) => value === null || typeof value === 'string';
 
 function clientBody(input) {
-  if (!input || typeof input !== 'object' || Array.isArray(input)
+  if (!isPlainObject(input)
       || typeof input.name !== 'string' || typeof input.email !== 'string' || typeof input.phone !== 'string'
       || !isTextOrNull(input.birthDate) || !isTextOrNull(input.cpf)) {
-    throw new ApiError(HTTP_BAD_REQUEST, INVALID_INPUT_DETAIL);
+    throw invalidInput();
   }
   return { name: input.name, email: input.email, phone: input.phone, birthDate: input.birthDate, cpf: input.cpf };
 }
@@ -28,7 +21,7 @@ function clientBody(input) {
  */
 export async function saveClient(id, input) {
   return actionResult(async () => {
-    if (id !== null) requireClientId(id);
+    if (id !== null) requireIds(id);
     const body = clientBody(input);
     const client = await apiRequest(id === null ? '/api/clients' : `/api/clients/${id}`, {
       method: id === null ? 'POST' : 'PUT', body,
@@ -41,7 +34,7 @@ export async function saveClient(id, input) {
 /** @param {string} id @returns {Promise<import('@/lib/api.server').ActionResult<undefined>>} */
 export async function deleteClient(id) {
   return actionResult(async () => {
-    requireClientId(id);
+    requireIds(id);
     await apiRequest(`/api/clients/${id}`, { method: 'DELETE' });
     revalidateWorkspaceData();
   });

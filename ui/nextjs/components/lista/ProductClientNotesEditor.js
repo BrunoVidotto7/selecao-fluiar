@@ -5,8 +5,9 @@ import { Textarea } from '../ui/Fields';
 import Button from '../ui/Button';
 import { useToast } from '../feedback/Feedback';
 import { validateClientNotes } from '@/lib/validation';
+import { SAVE_FAILED_DETAIL } from '@/lib/messages';
+import useMounted from '@/lib/use-mounted';
 
-const SAVE_FAILED_DETAIL = 'Não conseguimos salvar agora. Tente novamente.';
 
 export default function ProductClientNotesEditor(props) {
   return <NotesEditor key={props.productId} {...props} />;
@@ -19,13 +20,9 @@ function NotesEditor({ productId, productName, clientId, clientNotes, onSave }) 
   const current = useRef(clientNotes ?? '');
   const baseline = useRef(clientNotes ?? '');
   const pending = useRef(false);
-  const mounted = useRef(true);
+  const mounted = useMounted();
   const toast = useToast();
 
-  useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; };
-  }, []);
   useEffect(() => {
     const incoming = clientNotes ?? '';
     const previous = baseline.current;

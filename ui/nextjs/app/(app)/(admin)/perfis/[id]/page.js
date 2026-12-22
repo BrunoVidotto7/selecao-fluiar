@@ -12,8 +12,12 @@ export async function generateMetadata({ params }) {
 }
 
 export default async function Page({ params }) {
-  const client = await getClient((await params).id);
-  const access = await getClientAccess(client.id);
+  const { id } = await params;
+  const clientRequest = getClient(id);
+  const accessRequest = getClientAccess(id);
+  accessRequest.catch(() => {}); // The profile read decides first: its 404 or error wins.
+  const client = await clientRequest;
+  const access = await accessRequest;
   const parts = client.name.split(' ');
   return (
     <div className="wrap">

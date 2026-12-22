@@ -4,6 +4,7 @@ import useApiForm from './useApiForm';
 import Button from '../ui/Button';
 import { TextInput } from '../ui/Fields';
 import { FeedbackProvider } from '../feedback/Feedback';
+import { deferred } from '@/test-support/deferred';
 
 const { push, refresh } = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock('next/navigation', async (importOriginal) => {
@@ -18,13 +19,6 @@ vi.mock('next/navigation', async (importOriginal) => {
 const event = { preventDefault() {} };
 const nameRule = { nome: { required: true } };
 const phoneMessage = 'Digite o telefone com DDD, como (31) 99999-9999.';
-
-function deferred() {
-  let resolve;
-  let reject;
-  const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
-  return { promise, resolve, reject };
-}
 
 function Form({ initial = { nome: 'Ana', tel: '31999998888' }, replaceLinks, ...options }) {
   const f = useApiForm({ initial, ...options });

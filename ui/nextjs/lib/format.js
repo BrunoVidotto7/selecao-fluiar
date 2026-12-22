@@ -7,6 +7,8 @@ export const initials = (name) => {
   const w = name.replace(/\b(e|de|da|do|dos|das)\b/gi, ' ').split(/\s+/).filter(Boolean);
   return ((w[0]?.[0] || '') + (w.length > 1 ? w[w.length - 1][0] : w[0]?.[1] || '')).toUpperCase();
 };
+// Lowercase without accents, so "Á" matches "a".
+export const searchText = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 export const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return 'link'; } };
 export const parseBRL = (s) => parseFloat(String(s || '0').replace(/\./g, '').replace(',', '.')) || 0;
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -71,6 +73,8 @@ export function todayIsoDate(now = new Date()) {
   const parts = Object.fromEntries(CALENDAR_DATE.formatToParts(now).map(({ type, value }) => [type, value]));
   return `${parts.year}-${parts.month.padStart(2, '0')}-${parts.day.padStart(2, '0')}`;
 }
+const DATE_TIME = new Intl.DateTimeFormat('pt-BR', { timeZone: TIME_ZONE, dateStyle: 'short', timeStyle: 'short' });
+export const formatDateTime = (iso) => DATE_TIME.format(new Date(iso));
 export const formatShortDate = (iso) => shortDate(new Date(iso), true);
 export const formatLongDate = (iso) => LONG_DATE.format(new Date(iso));
 export function formatUpdatedAt(iso, now = new Date()) {

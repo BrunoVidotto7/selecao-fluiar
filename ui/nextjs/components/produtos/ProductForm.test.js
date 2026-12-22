@@ -9,6 +9,7 @@ import { saveProduct, uploadProductImage, deleteProductImage, deleteProduct, fin
 import { getList } from '../listas/queries.server';
 import { readApi } from '@/lib/api.server';
 import { QUANTITY_AREA_INVALID, QUANTITY_UNIT_INVALID } from '@/lib/validation';
+import { deferred } from '@/test-support/deferred';
 
 const { push, refresh, createUrl, revokeUrl } = vi.hoisted(() => ({
   push: vi.fn(), refresh: vi.fn(), createUrl: vi.fn(), revokeUrl: vi.fn(),
@@ -33,11 +34,6 @@ const newProductPage = (query = {}) => NewProductPage({
   params: Promise.resolve({ id: LIST.id }), searchParams: Promise.resolve(query),
 });
 const editProductPage = () => EditProductPage({ params: Promise.resolve({ id: LIST.id, produtoId: PRODUCT.id }) });
-const deferred = () => {
-  let resolve;
-  const promise = new Promise((done) => { resolve = done; });
-  return { promise, resolve };
-};
 const fillNew = () => {
   fireEvent.change(screen.getByLabelText('Nome do produto'), { target: { value: 'Batedeira' } });
   fireEvent.change(screen.getByLabelText('Ambiente'), { target: { value: ROOM.id } });

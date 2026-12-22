@@ -12,11 +12,12 @@ import ItemLinks from './ItemLinks';
 import StoreSyncStatus from '../produtos/StoreSyncStatus';
 import ProfileNotes from './ProfileNotes';
 import { validateQuantity } from '@/lib/validation';
-import { formatQuantity, parseQuantity } from '@/lib/quantity';
+import { formatNumber, parseQuantity, unitLabel } from '@/lib/quantity';
+import useMounted from '@/lib/use-mounted';
+import { fieldAria } from '../ui/Fields';
+import { PrintCell, RoomTableHead } from './TableParts';
 
 const REMOVE_CONFIRMATION_MS = 2500;
-const UNIT_LABEL = { UNIT: 'un.', SQUARE_METER: 'm²' };
-const quantityText = (quantity) => formatQuantity(quantity).split(' ')[0];
 
 /** @param {{ room: import('../listas/queries.server').RoomResponse, products: import('../listas/queries.server').ProductResponse[],
  * showAdd: boolean, listBase: string, pendingIds: Set<string>,
@@ -31,8 +32,7 @@ export default function RoomTable({ room, products, showAdd, listBase, pendingId
       <div className="roomhead"><h2>{room.name}</h2><span>{done} de {room.products.length} comprados</span></div>
       <div className="tbl">
         <table>
-          <thead><tr><th className="pr"><input type="checkbox" className="check" checked={roomSelected}
-            onChange={onSelectRoom} aria-label={`Selecionar todos de ${room.name}`} /></th><th className="ck" aria-label="Comprado">✓</th><th className="qt">Qtd.</th><th className="it">Item</th><th>Links e observações</th></tr></thead>
+          <RoomTableHead roomName={room.name} selected={roomSelected} onSelect={onSelectRoom} notesLabel="Links e observações" />
           <tbody>
             {products.map((it) => <ItemRow key={`${listBase}:${it.id}`} item={it} listBase={listBase}
               change={changesByProduct?.get(it.id)} pending={pendingIds.has(it.id)} printed={selected.has(it.id)} onPrint={onSelect} onToggle={onToggle} onQty={onQty} onRemove={onRemove} onDeleteNote={onDeleteNote} />)}
@@ -52,7 +52,7 @@ function ItemRow({ item, listBase, pending, printed, onPrint, onToggle, onQty, o
   const [quantityDraft, setQuantityDraft] = useState({ value: null, error: '' });
   const currentDraft = useRef(null);
   const inFlight = useRef(false);
-  const mounted = useRef(true);
+  const mounted = useMounted();
   const armedRef = useRef(false);
   const [armed, setArmed] = useState(false); // Two-tap removal confirmation.
   const armRemoval = (value) => { armedRef.current = value; setArmed(value); };
@@ -61,10 +61,6 @@ function ItemRow({ item, listBase, pending, printed, onPrint, onToggle, onQty, o
     setQuantityDraft({ value, error });
   };
 
-  useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; };
-  }, []);
   useEffect(() => {
     currentDraft.current = null;
     setQuantityDraft({ value: null, error: '' });
@@ -79,9 +75,9 @@ function ItemRow({ item, listBase, pending, printed, onPrint, onToggle, onQty, o
   }, [armed]);
 
   const editHref = `${listBase}/produtos/${item.id}/editar`;
-  const errorId = `quantity-${item.id}-err`;
+  const quantityId = `quantity-${item.id}`;
   const { error } = quantityDraft;
-  const qty = quantityDraft.value ?? quantityText(item.quantity);
+  const qty = quantityDraft.value ?? formatNumber(item.quantity);
 
   const mutate = async (write, onResult) => {
     if (pending || inFlight.current) return;
@@ -100,7 +96,7 @@ function ItemRow({ item, listBase, pending, printed, onPrint, onToggle, onQty, o
   };
 
   const validateQuantityDraft = () => {
-    const value = currentDraft.current ?? quantityText(item.quantity);
+    const value = currentDraft.current ?? formatNumber(item.quantity);
     const message = validateQuantity(value, item.unit);
     setQuantityDraft((previous) => ({ ...previous, error: message }));
     return message ? null : parseQuantity(value);
@@ -135,22 +131,21 @@ function ItemRow({ item, listBase, pending, printed, onPrint, onToggle, onQty, o
 
   return (
     <tr className={[item.bought ? 'done' : '', change ? 'client-changed' : ''].filter(Boolean).join(' ')}>
-      <td className="pr"><input type="checkbox" className="check" checked={printed}
-        onChange={() => onPrint(item.id)} aria-label={`Imprimir: ${item.name}`} /></td>
+      <PrintCell name={item.name} selected={printed} onSelect={() => onPrint(item.id)} />
       <td className="ck"><input type="checkbox" className="check" disabled={pending} checked={item.bought}
         onChange={(e) => toggle(e.target.checked)} aria-label={`Comprado: ${item.name}`} /></td>
       <td className="qt">
         <input type="text" inputMode="decimal" className="qty"
           disabled={pending} value={qty} placeholder="1" aria-label="Quantidade"
-          aria-invalid={error ? 'true' : 'false'} aria-describedby={error ? errorId : undefined}
+          {...fieldAria(quantityId, error)}
           onChange={(e) => {
             if (pending || inFlight.current) return;
             updateDraft(e.target.value);
           }} onBlur={commitQty} onKeyDown={(e) => {
             if (e.key === 'Enter') { e.preventDefault(); commitQty(); e.currentTarget.blur(); }
           }} />
-        <span className="qty-unit">{UNIT_LABEL[item.unit] ?? UNIT_LABEL.UNIT}</span>
-        {error && <p className="errmsg" id={errorId}>{error}</p>}
+        <span className="qty-unit">{unitLabel(item.unit)}</span>
+        {error && <p className="errmsg" id={`${quantityId}-err`}>{error}</p>}
       </td>
       <td className="it">
         <div className="itm">

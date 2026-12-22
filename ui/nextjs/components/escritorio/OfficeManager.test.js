@@ -4,6 +4,7 @@ import OfficeManager from './OfficeManager';
 import { renameOffice } from './actions';
 import { FeedbackProvider } from '../feedback/Feedback';
 import { INVITATION, ME, OFFICE } from '@/test-support/fixtures';
+import { deferred } from '@/test-support/deferred';
 
 const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock('next/navigation', () => ({
@@ -14,11 +15,6 @@ vi.mock('next/navigation', () => ({
 vi.mock('./actions', () => ({ inviteMember: vi.fn(), renameOffice: vi.fn(), revokeInvitation: vi.fn() }));
 
 const NOW = '2026-11-01T12:00:00Z';
-const deferred = () => {
-  let resolve;
-  const promise = new Promise((release) => { resolve = release; });
-  return { promise, resolve };
-};
 const rename = (name) => fireEvent.change(screen.getByLabelText('Nome do escritório'), { target: { value: name } });
 const submitRename = async () => {
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Salvar escritório' })); });

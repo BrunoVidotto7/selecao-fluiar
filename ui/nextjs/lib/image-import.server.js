@@ -2,11 +2,11 @@ import 'server-only';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { ApiError } from './api.server';
+import { MAX_PRODUCT_IMAGE_BYTES, IMAGE_TOO_LARGE_MESSAGE } from './validation';
 
 const HTTP_BAD_REQUEST = 400;
 const HTTP_BAD_GATEWAY = 502;
 const MAX_PAGE_BYTES = 2 * 1024 * 1024;
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_CANDIDATES = 24;
 const MAX_REDIRECTS = 3;
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -19,7 +19,6 @@ const LINK_TIMEOUT_DETAIL = 'O link demorou para responder. Tente novamente.';
 const NOT_HTML_DETAIL = 'Esse link não parece ser uma página de produto.';
 const PAGE_TOO_LARGE_DETAIL = 'Essa página é grande demais para buscar imagens.';
 const INVALID_IMAGE_DETAIL = 'Escolha uma imagem JPG ou PNG.';
-const IMAGE_TOO_LARGE_DETAIL = 'A imagem deve ter até 5 MB.';
 
 const IMAGE_ATTRIBUTES = ['src', 'data-src', 'data-lazy-src', 'data-original', 'data-image', 'data-zoom-image'];
 const SRCSET_ATTRIBUTES = ['srcset', 'data-srcset'];
@@ -220,11 +219,11 @@ export async function downloadProductImage(rawUrl) {
   const response = await request(rawUrl, { Accept: 'image/jpeg,image/png;q=0.9,*/*;q=0.1' });
   if (!response.ok) throw new ApiError(HTTP_BAD_GATEWAY, LINK_UNREACHABLE_DETAIL);
   const declared = Number(response.headers.get('content-length'));
-  if (Number.isFinite(declared) && declared > MAX_IMAGE_BYTES) {
-    throw new ApiError(HTTP_BAD_REQUEST, IMAGE_TOO_LARGE_DETAIL);
+  if (Number.isFinite(declared) && declared > MAX_PRODUCT_IMAGE_BYTES) {
+    throw new ApiError(HTTP_BAD_REQUEST, IMAGE_TOO_LARGE_MESSAGE);
   }
   const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.length > MAX_IMAGE_BYTES) throw new ApiError(HTTP_BAD_REQUEST, IMAGE_TOO_LARGE_DETAIL);
+  if (bytes.length > MAX_PRODUCT_IMAGE_BYTES) throw new ApiError(HTTP_BAD_REQUEST, IMAGE_TOO_LARGE_MESSAGE);
   const type = detectImageType(bytes);
   if (!type) throw new ApiError(HTTP_BAD_REQUEST, INVALID_IMAGE_DETAIL);
   return new File([bytes], type === 'image/png' ? 'imagem.png' : 'imagem.jpg', { type });

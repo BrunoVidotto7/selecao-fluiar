@@ -1,67 +1,27 @@
 'use client';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { unstable_rethrow, useRouter } from 'next/navigation';
 import Button, { IconButton } from '../ui/Button';
-import { EmptyState, Progress, StatusBadge } from '../ui/Display';
+import { EmptyState, Progress, StatusBadge, Title } from '../ui/Display';
 import { SearchInput, Segmented, TextInput, Textarea, Select } from '../ui/Fields';
-import { useConfirm, useToast, flash } from '../feedback/Feedback';
+import useConfirmedDelete from '../forms/useConfirmedDelete';
 import useApiForm from '../forms/useApiForm';
-import { brl, formatUpdatedAt, splitTitle, plural } from '@/lib/format';
+import { brl, formatUpdatedAt, splitTitle, plural, searchText } from '@/lib/format';
 import ListMembersField from './ListMembersField';
 import { saveList, deleteList } from './actions';
 import { LIST_ADDRESS_MAX_LENGTH, LIST_CODE_MAX_LENGTH, LIST_CONTRACT_MAX_LENGTH, LIST_CONTRACTOR_NAME_MAX_LENGTH } from '@/lib/validation';
 
-const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-const DELETE_FAILED_DETAIL = 'Não conseguimos excluir agora. Tente novamente.';
 const DELETE_SUCCESS_DETAIL = 'Lista excluída.';
 
 export function useDeleteList({ destination } = {}) {
-  const confirm = useConfirm();
-  const toast = useToast();
-  const router = useRouter();
-  const pending = useRef(false);
-  const mounted = useRef(true);
-
-  useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; };
-  }, []);
-
-  return (list, onDone) => {
-    if (pending.current) return;
-    confirm({
-      title: `Excluir “${list.name}”?`,
-      text: `Os ${list.totalProducts ?? list.stats.totalProducts} produtos desta lista também serão excluídos. Essa ação não pode ser desfeita.`,
-      confirmLabel: 'Excluir lista',
-      onConfirm: async () => {
-        if (pending.current) return;
-        pending.current = true;
-        try {
-          const result = await deleteList(list.id);
-          if (!mounted.current) return;
-          if (!result.ok) {
-            toast(result.detail, 'err');
-            return;
-          }
-          await onDone?.();
-          if (!mounted.current) return;
-          if (destination) {
-            flash(DELETE_SUCCESS_DETAIL);
-            router.push(destination);
-          } else {
-            toast(DELETE_SUCCESS_DETAIL);
-          }
-          router.refresh();
-        } catch (error) {
-          unstable_rethrow(error);
-          if (mounted.current) toast(DELETE_FAILED_DETAIL, 'err');
-        } finally {
-          pending.current = false;
-        }
-      },
-    });
-  };
+  const confirmDelete = useConfirmedDelete({ destination, successDetail: DELETE_SUCCESS_DETAIL });
+  return (list, onDone) => confirmDelete({
+    title: `Excluir “${list.name}”?`,
+    text: `Os ${list.totalProducts ?? list.stats.totalProducts} produtos desta lista também serão excluídos. Essa ação não pode ser desfeita.`,
+    confirmLabel: 'Excluir lista',
+    remove: () => deleteList(list.id),
+    onDone,
+  });
 }
 
 /** @param {{ lists: import('./queries.server').ListSummaryResponse[] }} props */
@@ -72,7 +32,7 @@ export function ListsTable({ lists }) {
   const shown = useMemo(() => lists.filter((l) => {
     if (status === 'open' && l.completed) return false;
     if (status === 'done' && !l.completed) return false;
-    return norm(`${l.name} ${l.clientName}`).includes(norm(q.trim()));
+    return searchText(`${l.name} ${l.clientName}`).includes(searchText(q.trim()));
   }), [lists, q, status]);
 
   if (!lists.length) return <EmptyLists />;
@@ -203,7 +163,7 @@ export function ListForm({ list, clients, defaultClientId = '' }) {
       <TextInput label="Nome da lista" placeholder="Ex.: Lista de compras da casa" {...f.field('nome')} />
       <div className="disc" aria-live="polite">
         <b>Como o perfil vê o título</b>
-        <p className="h1" style={{ fontSize: 26 }}>{a}{b && <> <em>{b}</em></>}</p>
+        <p className="h1" style={{ fontSize: 26 }}><Title em={b}>{a}</Title></p>
       </div>
       <Textarea label="Descrição" optional placeholder="Ex.: Itens para a casa nova, separados por ambiente." {...f.field('desc')} />
       <Select label="Perfil principal" placeholder="Selecione um perfil" options={clients.map((c) => ({ value: c.id, label: c.name }))}

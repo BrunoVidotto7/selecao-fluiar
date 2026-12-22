@@ -10,7 +10,7 @@ const HTTP_UNAUTHORIZED = 401;
 const HTTP_NOT_FOUND = 404;
 const HTTP_BAD_GATEWAY = 502;
 const HTTP_SERVICE_UNAVAILABLE = 503;
-const CONNECTION_DETAIL = 'Não conseguimos conectar à API. Tente novamente.';
+export const CONNECTION_DETAIL = 'Não conseguimos conectar à API. Tente novamente.';
 const INVALID_RESPONSE_DETAIL = 'A API retornou uma resposta inválida.';
 const REQUEST_FAILED_DETAIL = 'Não foi possível concluir a solicitação.';
 const API_CONFIGURATION_DETAIL = 'Configure NEXT_PUBLIC_API_URL com a origem HTTP(S) da API.';
@@ -70,6 +70,8 @@ export function requestUrl(path) {
   }
   return url;
 }
+
+export const invalidResponse = () => new ApiError(HTTP_BAD_GATEWAY, INVALID_RESPONSE_DETAIL);
 
 async function responseData(response) {
   let text;
@@ -167,14 +169,14 @@ export async function actionResult(work) {
 /** @returns {Promise<MeResponse>} */
 export function authenticatedUser(user) {
   const parsed = parseAuthenticatedUser(user);
-  if (!parsed) throw new ApiError(HTTP_BAD_GATEWAY, INVALID_RESPONSE_DETAIL);
+  if (!parsed) throw invalidResponse();
   return parsed;
 }
 
 export function authenticatedSession(response) {
   if (typeof response?.accessToken !== 'string' || !response.accessToken
       || typeof response.expiresAt !== 'string' || !Number.isFinite(Date.parse(response.expiresAt))) {
-    throw new ApiError(HTTP_BAD_GATEWAY, INVALID_RESPONSE_DETAIL);
+    throw invalidResponse();
   }
   return { accessToken: response.accessToken, expiresAt: response.expiresAt, user: authenticatedUser(response.user) };
 }

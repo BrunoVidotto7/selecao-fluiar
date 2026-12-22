@@ -8,7 +8,7 @@ COPY . .
 # Next.js inlines NEXT_PUBLIC_* at build time, so the API origin must be known here.
 ARG NEXT_PUBLIC_API_URL
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
-RUN npm run build
+RUN npm run build && rm -rf .next/cache
 
 FROM node:24-alpine
 ENV NODE_ENV=production

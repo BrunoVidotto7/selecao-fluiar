@@ -16,12 +16,12 @@ export function Field({ id, label, labelRight, optional, hint, error, children, 
   );
 }
 
-const aria = (id, error) => ({ 'aria-invalid': error ? 'true' : 'false', 'aria-describedby': error ? `${id}-err` : undefined });
+export const fieldAria = (id, error) => ({ 'aria-invalid': error ? 'true' : 'false', 'aria-describedby': error ? `${id}-err` : undefined });
 
-export function TextInput({ label, labelRight, hint, optional, error, prefix, id, ...props }) {
-  const input = <input className="input" id={id} {...aria(id, error)} {...props} />;
+export function TextInput({ label, hint, optional, error, prefix, id, ...props }) {
+  const input = <input className="input" id={id} {...fieldAria(id, error)} {...props} />;
   return (
-    <Field id={id} label={label} labelRight={labelRight} hint={hint} optional={optional} error={error}>
+    <Field id={id} label={label} hint={hint} optional={optional} error={error}>
       {prefix ? <div className="affix"><span className="pre">{prefix}</span>{input}</div> : input}
     </Field>
   );
@@ -30,9 +30,9 @@ export function TextInput({ label, labelRight, hint, optional, error, prefix, id
 export function Select({ label, hint, error, id, placeholder, options, ...props }) {
   return (
     <Field id={id} label={label} hint={hint} error={error}>
-      <select className="select" id={id} {...aria(id, error)} {...props}>
+      <select className="select" id={id} {...fieldAria(id, error)} {...props}>
         {placeholder && <option value="">{placeholder}</option>}
-        {options.map((o) => (typeof o === 'string' ? <option key={o}>{o}</option> : <option key={o.value} value={o.value}>{o.label}</option>))}
+        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
     </Field>
   );
@@ -41,7 +41,7 @@ export function Select({ label, hint, error, id, placeholder, options, ...props 
 export function Textarea({ label, hint, optional, error, id, ...props }) {
   return (
     <Field id={id} label={label} hint={hint} optional={optional} error={error}>
-      <textarea className="textarea" id={id} {...aria(id, error)} {...props} />
+      <textarea className="textarea" id={id} {...fieldAria(id, error)} {...props} />
     </Field>
   );
 }
@@ -54,7 +54,7 @@ export function PasswordInput({ label, labelRight, error, id, showStrength, ...p
   return (
     <Field id={id} label={label} labelRight={labelRight} error={error}>
       <div className="affix">
-        <input className="input" id={id} type={show ? 'text' : 'password'} {...aria(id, error)} {...props} style={{ paddingRight: 46 }} />
+        <input className="input" id={id} type={show ? 'text' : 'password'} {...fieldAria(id, error)} {...props} style={{ paddingRight: 46 }} />
         <button type="button" className="pw iconbtn" onClick={() => setShow(!show)} aria-label={show ? 'Ocultar senha' : 'Mostrar senha'}>
           <Icon name={show ? 'eyeoff' : 'eye'} />
         </button>

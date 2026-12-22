@@ -2,11 +2,9 @@
 import { useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { plural } from '@/lib/format';
+import { formatDateTime, plural } from '@/lib/format';
+import Button from '../ui/Button';
 
-const CHANGE_DATE = new Intl.DateTimeFormat('pt-BR', {
-  timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short',
-});
 const CATEGORIES = [
   ['purchaseMarkedCount', 'compra marcada', 'compras marcadas'],
   ['purchaseUnmarkedCount', 'compra desmarcada', 'compras desmarcadas'],
@@ -23,8 +21,8 @@ export default function ClientChangesPanel({ result }) {
     </div>
     {!result.ok ? <div className="client-changes-message">
       <p role="alert">{result.detail}</p>
-      <button type="button" className="btn btn-ghost" disabled={pending}
-        onClick={() => startTransition(() => router.refresh())}>Tentar novamente</button>
+      <Button variant="ghost" disabled={pending}
+        onClick={() => startTransition(() => router.refresh())}>Tentar novamente</Button>
     </div> : <>
       {result.data.items.length ? <ul className="rows">{result.data.items.map((item) => <li key={item.listId} className="client-change-summary">
         <div><strong>{item.clientName}</strong><p>{item.listName}</p>
@@ -32,9 +30,9 @@ export default function ClientChangesPanel({ result }) {
           {item.authorNames?.length > 0 && <p>Por {item.authorNames.join(', ')}</p>}
           <ul className="client-change-types">{CATEGORIES.filter(([key]) => item[key] > 0).map(([key, one, many]) =>
             <li key={key}>{plural(item[key], one, many)}</li>)}</ul>
-          <time dateTime={item.lastChangedAt}>{CHANGE_DATE.format(new Date(item.lastChangedAt))}</time>
+          <time dateTime={item.lastChangedAt}>{formatDateTime(item.lastChangedAt)}</time>
         </div>
-        <Link className="btn btn-ghost" href={`/listas/${item.listId}`}>Abrir lista</Link>
+        <Button variant="ghost" href={`/listas/${item.listId}`}>Abrir lista</Button>
       </li>)}</ul> : <p className="client-changes-message">{result.data.pendingListCount === 0
         ? 'Tudo em dia! Você já viu as alterações dos seus perfis.'
         : 'Não há alterações nesta página.'}</p>}
