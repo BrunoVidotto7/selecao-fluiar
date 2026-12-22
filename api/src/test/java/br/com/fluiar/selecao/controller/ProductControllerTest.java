@@ -750,6 +750,7 @@ class ProductControllerTest extends ApiIntegrationTest {
         assertThat(result).bodyJson().extractingPath("$.category.id").isEqualTo(stones.toString());
         assertThat(result).bodyJson().extractingPath("$.category.name").isEqualTo(STONES);
         assertThat(result).bodyJson().extractingPath("$.category.deleted").isEqualTo(false);
+        assertThat(result).bodyJson().extractingPath("$.category.displayOrder").isEqualTo(7);
     }
 
     @Test
@@ -816,7 +817,7 @@ class ProductControllerTest extends ApiIntegrationTest {
     }
 
     @Test
-    void createsProductWithMultipleTagsSortedInPortugueseAndDeduplicated() {
+    void createsProductWithMultipleTagsInDisplayOrderAndDeduplicated() {
         var paula = createAdmin(PAULA_NAME, PAULA_EMAIL);
         UUID listId = createList(paula, createClient(paula, SERGIO_NAME), LIST_NAME);
         UUID kitchenId = createRoom(paula, listId, KITCHEN);
@@ -830,15 +831,20 @@ class ProductControllerTest extends ApiIntegrationTest {
 
         assertThat(result).hasStatus(HttpStatus.CREATED);
         assertThat(result).bodyJson().extractingPath("$.category.group").isEqualTo("AMBIENTACAO");
+        assertThat(result).bodyJson().extractingPath("$.category.displayOrder").isEqualTo(1000);
         assertThat(result).bodyJson().extractingPath("$.tags[*].name").asArray()
-                .containsExactly(FRETE, MAO_DE_OBRA, MATERIAL);
+                .containsExactly(MATERIAL, FRETE, MAO_DE_OBRA);
+        assertThat(result).bodyJson().extractingPath("$.tags[*].displayOrder").asArray()
+                .containsExactly(1, 3, 4);
         assertThat(result).bodyJson().extractingPath("$.tags[*].deleted").asArray()
                 .containsExactly(false, false, false);
 
         var stored = requestProduct(paula, UUID.fromString(readJson(result, "$.id")));
         assertThat(stored).hasStatus(HttpStatus.OK);
         assertThat(stored).bodyJson().extractingPath("$.tags[*].name").asArray()
-                .containsExactly(FRETE, MAO_DE_OBRA, MATERIAL);
+                .containsExactly(MATERIAL, FRETE, MAO_DE_OBRA);
+        assertThat(stored).bodyJson().extractingPath("$.tags[*].displayOrder").asArray()
+                .containsExactly(1, 3, 4);
     }
 
     @Test

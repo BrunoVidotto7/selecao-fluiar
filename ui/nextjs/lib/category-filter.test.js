@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
 import { categoryOptions, groupOptions, matchesListFilters, tagOptions } from './category-filter';
 
-const cat = (id, group, name, deleted = false) => ({ id, group, name, deleted });
-const tag = (id, name, deleted = false) => ({ id, name, deleted });
+const cat = (id, group, name, deleted = false, displayOrder = 500) => ({ id, group, name, deleted, displayOrder });
+const tag = (id, name, deleted = false, displayOrder = 500) => ({ id, name, deleted, displayOrder });
 const product = (category, tags = []) => ({ category, tags });
 
 test('groupOptions returns only present groups in Civil -> Ambientação order including deleted categories', () => {
@@ -20,34 +20,52 @@ test('groupOptions returns only present groups in Civil -> Ambientação order i
   expect(groupOptions([{ products: [] }])).toEqual([]);
 });
 
-test('categoryOptions ignores deleted categories, removes duplicates and sorts in pt-BR', () => {
+test('categoryOptions ignores deleted categories, removes duplicates and sorts by group, displayOrder and pt-BR', () => {
   const rooms = [
-    { products: [product(cat('4', 'AMBIENTACAO', 'Outros')), product(cat('2', 'CIVIL', 'Elétrica')), product(cat('x', 'CIVIL', 'Antiga', true))] },
-    { products: [product(cat('3', 'CIVIL', 'luminotécnica')), product(cat('1', 'CIVIL', 'Acústica')), product(cat('2', 'CIVIL', 'Elétrica'))] },
+    { products: [
+      product(cat('a2', 'AMBIENTACAO', 'Outros', false, 1000)),
+      product(cat('c4', 'CIVIL', 'Zeladoria', false, 500)),
+      product(cat('c2', 'CIVIL', 'Elétrica', false, 2)),
+      product(cat('x', 'CIVIL', 'Antiga', true, 1)),
+    ] },
+    { products: [
+      product(cat('a1', 'AMBIENTACAO', 'Marcenaria', false, 1)),
+      product({ id: 'c3', group: 'CIVIL', name: 'Alvenaria', deleted: false }),
+      product(cat('c1', 'CIVIL', 'Hidráulica', false, 1)),
+      product(cat('c5', 'CIVIL', 'Outros', false, 1000)),
+      product(cat('c2', 'CIVIL', 'Elétrica', false, 2)),
+    ] },
   ];
-  expect(categoryOptions(rooms).map((o) => o.label)).toEqual(['Acústica', 'Elétrica', 'luminotécnica', 'Outros']);
-  expect(categoryOptions(rooms)[0]).toEqual({ value: '1', label: 'Acústica' });
+  expect(categoryOptions(rooms)).toEqual([
+    { value: 'c1', label: 'Hidráulica' },
+    { value: 'c2', label: 'Elétrica' },
+    { value: 'c3', label: 'Alvenaria' },
+    { value: 'c4', label: 'Zeladoria' },
+    { value: 'c5', label: 'Outros (Civil)' },
+    { value: 'a1', label: 'Marcenaria' },
+    { value: 'a2', label: 'Outros (Ambientação)' },
+  ]);
 });
 
 test('categoryOptions disambiguates normalized name collisions across groups with Civil first', () => {
   const rooms = [
-    { products: [product(cat('a', 'AMBIENTACAO', 'Outros')), product(cat('c', 'CIVIL', 'Outros'))] },
+    { products: [product(cat('a', 'AMBIENTACAO', 'Outros', false, 1000)), product(cat('c', 'CIVIL', 'Outros', false, 1000))] },
     { products: [product(cat('a2', 'AMBIENTACAO', 'Acessorios')), product(cat('c2', 'CIVIL', '  Acessórios  '))] },
-    { products: [product(cat('d', 'CIVIL', 'Antiga', true)), product(cat('d2', 'AMBIENTACAO', 'Antiga'))] },
+    { products: [product(cat('d', 'CIVIL', 'Antiga', true, 1)), product(cat('d2', 'AMBIENTACAO', 'Antiga'))] },
   ];
   expect(categoryOptions(rooms)).toEqual([
     { value: 'c2', label: '  Acessórios   (Civil)' },
+    { value: 'c', label: 'Outros (Civil)' },
     { value: 'a2', label: 'Acessorios (Ambientação)' },
     { value: 'd2', label: 'Antiga' },
-    { value: 'c', label: 'Outros (Civil)' },
     { value: 'a', label: 'Outros (Ambientação)' },
   ]);
 });
 
 test('categoryOptions with a group restricts to active categories in that group without suffixes', () => {
   const rooms = [
-    { products: [product(cat('a', 'AMBIENTACAO', 'Outros')), product(cat('c', 'CIVIL', 'Outros'))] },
-    { products: [product(cat('l', 'CIVIL', 'Luminotécnica')), product(cat('d', 'CIVIL', 'Antiga', true))] },
+    { products: [product(cat('a', 'AMBIENTACAO', 'Outros', false, 1000)), product(cat('c', 'CIVIL', 'Outros', false, 1000))] },
+    { products: [product(cat('l', 'CIVIL', 'Luminotécnica', false, 11)), product(cat('d', 'CIVIL', 'Antiga', true, 1))] },
   ];
   expect(categoryOptions(rooms, 'CIVIL')).toEqual([
     { value: 'l', label: 'Luminotécnica' },
@@ -55,15 +73,21 @@ test('categoryOptions with a group restricts to active categories in that group 
   ]);
 });
 
-test('tagOptions ignores deleted tags, deduplicates and sorts in pt-BR', () => {
+test('tagOptions ignores deleted tags, deduplicates and sorts by displayOrder and pt-BR', () => {
   const rooms = [
-    { products: [product(cat('1', 'CIVIL', 'Elétrica'), [tag('t2', 'Urgente'), tag('t3', 'Antiga', true)])] },
-    { products: [product(cat('2', 'AMBIENTACAO', 'Sofá'), [tag('t1', 'frete'), tag('t2', 'Urgente')])] },
-    { products: [{ category: cat('3', 'CIVIL', 'Piso') }] },
+    { products: [product(cat('1', 'CIVIL', 'Elétrica'), [tag('t6', 'Urgente'), tag('t5', 'Aluguel'), tag('tx', 'Antiga', true, 1)])] },
+    { products: [product(cat('2', 'AMBIENTACAO', 'Sofá'), [tag('t3', 'Frete', false, 3), tag('t1', 'Material', false, 1), tag('t6', 'Urgente')])] },
+    { products: [product(cat('3', 'CIVIL', 'Piso'), [tag('t4', 'Mão de obra', false, 4), tag('t2', 'Insumo', false, 2), { id: 't5b', name: 'Básico', deleted: false }])] },
+    { products: [{ category: cat('4', 'CIVIL', 'Pintura') }] },
   ];
   expect(tagOptions(rooms)).toEqual([
-    { value: 't1', label: 'frete' },
-    { value: 't2', label: 'Urgente' },
+    { value: 't1', label: 'Material' },
+    { value: 't2', label: 'Insumo' },
+    { value: 't3', label: 'Frete' },
+    { value: 't4', label: 'Mão de obra' },
+    { value: 't5', label: 'Aluguel' },
+    { value: 't5b', label: 'Básico' },
+    { value: 't6', label: 'Urgente' },
   ]);
 });
 

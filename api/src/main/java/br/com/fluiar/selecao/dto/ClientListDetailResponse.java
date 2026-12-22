@@ -10,7 +10,7 @@ public record ClientListDetailResponse(UUID id, UUID clientId, boolean canEdit, 
         var products = list.getRooms().stream().flatMap(room -> room.getProducts().stream()).toList();
         int bought = (int) products.stream().filter(Product::isBought).count();
         var rooms = list.getRooms().stream().map(room -> new ClientRoom(room.getId(), room.getName(), room.getPosition(),
-                room.getProducts().stream().map(ClientProduct::of).toList())).toList();
+                room.orderedProducts().stream().map(ClientProduct::of).toList())).toList();
         boolean canEdit = list.roleOf(clientId).orElse(null) == ListRole.EDITOR;
         return new ClientListDetailResponse(list.getId(), clientId, canEdit, list.getName(), list.getDescription(), list.getUpdatedAt(),
                 new Stats(products.size(), bought, products.size() - bought), rooms,

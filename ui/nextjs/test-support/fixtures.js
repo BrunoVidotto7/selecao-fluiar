@@ -39,7 +39,7 @@ export const PRODUCT = {
   clientNotes: [],
   bought: false,
   imageUrl: null,
-  category: { id: '55555555-5555-4555-8555-555555555551', group: 'AMBIENTACAO', name: 'Eletrodomésticos', deleted: false },
+  category: { id: '55555555-5555-4555-8555-555555555551', group: 'AMBIENTACAO', name: 'Eletrodomésticos', deleted: false, displayOrder: 2 },
   tags: [],
   links: [{ url: 'https://example.com/batedeira', note: null }],
 };

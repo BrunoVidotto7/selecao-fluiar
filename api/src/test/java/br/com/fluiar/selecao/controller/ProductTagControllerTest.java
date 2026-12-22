@@ -32,13 +32,13 @@ class ProductTagControllerTest extends ApiIntegrationTest {
     private static final String LOCK_OFFICES = "select id from offices where id = ? for update";
 
     @Test
-    void listsActiveTagsInPortugueseAlphabeticalOrder() {
+    void listsActiveTagsInDisplayOrder() {
         var paula = createAdmin(PAULA_NAME, PAULA_EMAIL);
 
         var result = requestList(paula);
 
         assertThat(result).hasStatus(HttpStatus.OK);
-        assertThat(names(result)).containsExactly(FRETE, INSUMO, MAO_DE_OBRA, MATERIAL);
+        assertThat(names(result)).containsExactly(MATERIAL, INSUMO, FRETE, MAO_DE_OBRA);
         assertThat(result).bodyJson().extractingPath("$[*].productCount").asArray()
                 .containsExactly(0, 0, 0, 0);
     }
@@ -52,7 +52,26 @@ class ProductTagControllerTest extends ApiIntegrationTest {
         assertThat(created).hasStatus(HttpStatus.CREATED);
         assertThat(created).bodyJson().extractingPath("$.name").isEqualTo(MONTAGEM);
         assertThat(created).bodyJson().extractingPath("$.productCount").isEqualTo(0);
-        assertThat(names(requestList(paula))).containsExactly(FRETE, INSUMO, MAO_DE_OBRA, MATERIAL, MONTAGEM);
+        assertThat(names(requestList(paula))).containsExactly(MATERIAL, INSUMO, FRETE, MAO_DE_OBRA, MONTAGEM);
+    }
+
+    @Test
+    void customTagsAppearAlphabeticallyAfterDefaultsAndRenamedOrRestoredDefaultsKeepPosition() {
+        var paula = createAdmin(PAULA_NAME, PAULA_EMAIL);
+        assertThat(requestCreate(paula, "Urgente")).hasStatus(HttpStatus.CREATED);
+        assertThat(requestCreate(paula, "Aluguel")).hasStatus(HttpStatus.CREATED);
+
+        assertThat(names(requestList(paula)))
+                .containsExactly(MATERIAL, INSUMO, FRETE, MAO_DE_OBRA, "Aluguel", "Urgente");
+
+        UUID materialId = tagId(paula, MATERIAL);
+        assertThat(requestRename(paula, materialId, "Z-Material")).hasStatus(HttpStatus.OK);
+        UUID freteId = tagId(paula, FRETE);
+        assertThat(requestDelete(paula, freteId)).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(requestCreate(paula, "frete")).hasStatus(HttpStatus.CREATED);
+
+        assertThat(names(requestList(paula)))
+                .containsExactly("Z-Material", INSUMO, "frete", MAO_DE_OBRA, "Aluguel", "Urgente");
     }
 
     @Test

@@ -5,7 +5,10 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.text.Collator;
 import java.time.Instant;
+import java.util.Comparator;
+import java.util.Locale;
 import java.util.UUID;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -15,6 +18,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 public class ProductTag {
 
     public static final int NAME_MAX_LENGTH = 60;
+    public static final int CUSTOM_DISPLAY_ORDER = 500;
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -25,6 +29,8 @@ public class ProductTag {
     private String name;
 
     private String nameKey;
+
+    private int displayOrder = CUSTOM_DISPLAY_ORDER;
 
     private Instant deletedAt;
 
@@ -58,6 +64,17 @@ public class ProductTag {
 
     public String getName() {
         return name;
+    }
+
+    public int getDisplayOrder() {
+        return displayOrder;
+    }
+
+    public static Comparator<ProductTag> displayComparator() {
+        Collator collator = Collator.getInstance(Locale.forLanguageTag("pt-BR"));
+        collator.setStrength(Collator.PRIMARY);
+        return Comparator.comparingInt(ProductTag::getDisplayOrder)
+                .thenComparing(ProductTag::getName, collator);
     }
 
     public boolean isDeleted() {

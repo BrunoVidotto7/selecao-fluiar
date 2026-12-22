@@ -1,6 +1,5 @@
 package br.com.fluiar.selecao.repository;
 
-import br.com.fluiar.selecao.dto.ProductTagResponse;
 import br.com.fluiar.selecao.model.ProductTag;
 import jakarta.persistence.LockModeType;
 import java.util.Collection;
@@ -13,6 +12,9 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface ProductTagRepository extends JpaRepository<ProductTag, UUID> {
 
+    record OrderedSummary(UUID id, String name, int displayOrder, long productCount) {
+    }
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from ProductTag t where t.id = :id and t.officeId = :officeId and t.deletedAt is null")
     Optional<ProductTag> findActiveForUpdate(UUID id, UUID officeId);
@@ -23,12 +25,12 @@ public interface ProductTagRepository extends JpaRepository<ProductTag, UUID> {
 
     /** The service sorts the result, so the query has no {@code order by}. */
     @Query("""
-            select new br.com.fluiar.selecao.dto.ProductTagResponse(
-                    t.id, t.name, (select count(p.id) from Product p join p.tags pt where pt = t))
+            select new br.com.fluiar.selecao.repository.ProductTagRepository$OrderedSummary(
+                    t.id, t.name, t.displayOrder, (select count(p.id) from Product p join p.tags pt where pt = t))
             from ProductTag t
             where t.officeId = :officeId and t.deletedAt is null
             """)
-    List<ProductTagResponse> findActiveSummaries(UUID officeId);
+    List<OrderedSummary> findActiveOrderedSummaries(UUID officeId);
 
     @Query("select count(p.id) from Product p join p.tags t where t.id = :tagId")
     long countProducts(UUID tagId);
