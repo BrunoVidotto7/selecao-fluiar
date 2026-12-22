@@ -64,9 +64,10 @@ Este design reúne duas melhorias independentes solicitadas em conjunto na mesma
 Todos os eventos usam `log.info` (SLF4J) e carregam apenas UUIDs, papel (`actor`/`role`), enums e sinalizadores booleanos/contagens.
 
 #### Ações do cliente (e abertura de lista)
-- `ListActivityService.open`:
-  - cliente: `list.opened actor=client officeId={} listId={} clientId={}`
-  - admin *(decisão do agente)*: `list.opened actor=admin officeId={} listId={}`
+- `ClientShoppingListService.recordActivity`:
+  - `list.opened actor=client officeId={} listId={} clientId={}`
+- `ShoppingListService.recordActivity` *(decisão do agente)*:
+  - `list.opened actor=admin officeId={} listId={}`
 - `ListAccessService.resolve`:
   - `list.share_link result=opened officeId={} listId={} userId={} role={}`
 - `ClientShoppingListService.setPurchase`:
@@ -128,7 +129,7 @@ Todos os eventos usam `log.info` (SLF4J) e carregam apenas UUIDs, papel (`actor`
   - Usa o stepper inteiro `− / +` para `UNIT` e `LUMP_SUM`, e o input decimal apenas quando `unidade === 'SQUARE_METER'`.
   - Trocar de `SQUARE_METER` para `LUMP_SUM` revalida uma quantidade decimal e bloqueia o envio com `QUANTITY_UNIT_INVALID` (mesmo comportamento de voltar para `UNIT`).
 - `components/lista/RoomTable.js`:
-  - Substitui o mapa local `UNIT_LABEL` pelo `unitLabel` importado de `@/lib/quantity`, exibindo `vb.` ao lado do campo inline de quantidade e validando inteiros `1..999`.
+  - Já importa `unitLabel` de `@/lib/quantity`, passando a exibir `vb.` automaticamente ao lado do campo inline de quantidade e validando inteiros `1..999`.
 - `components/produtos/actions.js`:
   - Substitui `isUnit` local pelo helper compartilhado (ou inclui `'LUMP_SUM'`), aceitando `LUMP_SUM` em `saveProduct`.
 - `components/lista/ClientView.js`, `components/client-shopping/ClientShoppingList.js`, `components/lista/PrintSheet.js` e `lib/format.js` (`priceText`):
@@ -138,6 +139,6 @@ Todos os eventos usam `log.info` (SLF4J) e carregam apenas UUIDs, papel (`actor`
 
 ## O que fica para a implementação
 
-- **API — Logs:** adicionar `Logger` e chamadas `log.info` nos 8 serviços listados, sempre após validação, lock e escrita bem-sucedida; cobrir com testes de integração usando `OutputCaptureExtension` + `CapturedOutput` (formato/campos, ausência de log em erros e ausência de PII/segredos).
+- **API — Logs:** adicionar `Logger` e chamadas `log.info` nos 7 serviços listados, sempre após validação, lock e escrita bem-sucedida; cobrir com testes de integração usando `OutputCaptureExtension` + `CapturedOutput` (formato/campos, ausência de log em erros e ausência de PII/segredos).
 - **API — Verba:** criar `V16__add_lump_sum_product_unit.sql`, adicionar `LUMP_SUM` em `ProductUnit` e cobrir criação, edição, `PATCH` de quantidade, rejeição de decimais/limites e leitura de cliente em testes de integração.
-- **UI — Verba:** atualizar `lib/quantity.js`, `lib/validation.js`, `ProductForm.js`, `RoomTable.js`, `actions.js`, `queries.server.js` e cobrir com testes Vitest (`quantity.test.js`, `ProductForm.test.js`, `RoomTable.test.js`, `actions.test.js`, `ClientShoppingList.test.js`, `PrintSheet.test.js`, `routes.test.js`, `format.test.js`).
+- **UI — Verba:** atualizar `lib/quantity.js`, `lib/validation.js`, `ProductForm.js`, `actions.js`, `queries.server.js` e cobrir com testes Vitest (`quantity.test.js`, `ProductForm.test.js`, `RoomTable.test.js`, `actions.test.js`, `ClientShoppingList.test.js`, `PrintSheet.test.js`, `routes.test.js`, `format.test.js`).
